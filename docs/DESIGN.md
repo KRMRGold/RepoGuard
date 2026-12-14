@@ -132,3 +132,15 @@ Start with single-branch, single-repository resets; defer multi-ref and batch re
 References: [Git push and explicit leases](https://git-scm.com/docs/git-push), [Git archive](https://git-scm.com/docs/git-archive), and [GitHub sensitive data removal](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
 
 For future development, run the full test suite before and after changes, keep documentation and version metadata synchronized, and record actual verification results. Do not use real secrets in fixtures.
+
+## Planned extension — Agent Security (indirect prompt injection)
+
+**Status: proposed; not implemented.** Add an optional, manually initiated repository inspection category for suspicious instructions that could influence coding agents before they receive repository context.
+
+- Reuse the existing scope manager, read-only collectors, finding normalizer and redacted reporting. Start with tracked text and agent instruction/configuration files; extend to selected staged content and reachable history through existing collectors only after verifying coverage.
+- Flag candidate hidden or obfuscated text, suspicious instruction overrides, unexpected requests for privileged actions, and anomalous agent configuration. Distinguish ordinary documentation, legitimate project instructions and security test fixtures from potential threats; findings need human review.
+- Evaluate existing local static scanners in [Prior Art](PRIOR-ART.md) before creating new detectors. Prefer offline deterministic checks without models, remote calls, execution of target content, automatic installation, or changes to the inspected project.
+- Report category, rule, location, scope, confidence, severity rationale and coverage gaps. Keep raw suspicious instructions out of agent-facing reports; use inert, redacted descriptions and separately authorized local review.
+- Intended use: inspect a repository or instruction package before exposing it to an agent. A clean scan is not proof of safety; agent-side least privilege, trust boundaries and explicit action approval remain necessary.
+
+See [Threat Model](THREAT-MODEL.md) and [Verification Plan](VERIFICATION.md) for the corresponding safety requirements.
