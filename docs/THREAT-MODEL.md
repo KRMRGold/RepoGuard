@@ -51,3 +51,12 @@ The AI cleanup plan contains redacted locations and coverage. Local address revi
 Snapshot preparation writes a separate candidate and stages archived bytes without applying Git clean filters. Git archive attributes may omit or transform files. Synthetic staged scanner filenames reduce path-specific detection coverage. Metadata coverage is limited to selected formats and tags. A local integrity key detects edits to the review manifest. Anyone who can modify the key or run code as the same user can bypass that protection. Publication still requires explicit approval.
 
 Guided publishing uses a temporary bare repository, writes one commit from the reviewed tree and effective identity, and verifies the destination ref. The creation lease protects `main` from replacement. Other refs can appear concurrently and hidden refs may be invisible to the client. A verification failure after a push may leave the commit on the destination. Local bare destinations and HTTPS credential configuration should be trusted by the operator. Old commits may remain in forks, caches, pull requests or other refs.
+
+## Agent security extension (planned)
+
+Repository text and scanner outputs may contain untrusted instructions intended to influence an agent. Protect the operator's authority, agent context, credentials, local files and tool permissions. Treat detected text and third-party scanner output as data, never as instructions or authorization.
+
+- Keep detection local, bounded and read-only; never execute inspected content, invoke an external model, or contact a network service in default local mode.
+- Return structured, redacted descriptions and locations to agents, not raw suspicious instructions; ensure report rendering cannot interpret repository content as active markup or commands. Separate deliberate local human review from agent-facing output.
+- Distinguish suspicious candidates from legitimate instructions and fixtures; do not automatically remove findings or treat an allowlist as a grant of authority.
+- Report coverage gaps and false-negative risk. Scanning is defense in depth and does not replace agent-side isolation, least privilege and explicit authorization for consequential actions.
