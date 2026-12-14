@@ -1,0 +1,60 @@
+# RepoGuard — Verification Plan
+
+Status: initial scanner and publication regression suite implemented; broader acceptance tests remain planned.
+
+## MVP acceptance tests
+
+- A fixture containing a fake secret is flagged with the value consistently redacted.
+- A fixture without matching patterns does not produce invented findings.
+- A previously committed and removed **fake** secret is detected when history scan is enabled and omitted from scope when history scan is disabled.
+- Suspicious emails and absolute home-directory paths are flagged as candidates, with confidence and explainable context.
+- A symlink escaping the scan root is rejected or safely skipped without reading its target.
+- Git submodules and Git LFS pointers are described as incomplete/unsupported when not inspected.
+- Read-only mode preserves byte-for-byte worktree files and Git index/refs under controlled test conditions.
+- Malformed, oversized, unreadable, and binary inputs fail gracefully and indicate coverage gaps.
+- Scan output and error paths never include complete fake secrets.
+- An offline test environment sees no network calls in local scan mode.
+- Scanning cannot trigger hooks, repository scripts, or arbitrary executable files.
+- Scans never create fixes, commits, pushes, scheduled tasks, or background watchers.
+- Reports are written outside the target by default and never accidentally committed into it.
+
+## Verification discipline
+
+Use synthetic fixtures only—never live credentials or real personal data in tests. Test on Windows and at least one Unix-like system before claiming cross-platform support. Track PASS/FAIL/BLOCKED/NOT RUN against the exact implementation revision.
+
+A security test suite must include adversarial inputs and confirm both **what was detected** and **what the scanner did not do**.
+
+## Current verification receipt
+
+User-reported Windows execution at revision 37929bf8eb997f6159f27bb3481243ce274abf7d: **10 tests passed** (2.017 seconds).
+
+- Scanner: clean, email, redaction, binary, invalid encoding, history and vendor origin tests passed.
+- Publication: generated artifact detection, staged versus unstaged content, and review invalidation after index changes passed. Review test mocks external scanners.
+- Manual snapshot preparation: independent staged candidate, no initial commits or remote; refreshed candidate had no skipped files.
+- Manual external checks: Gitleaks completed with zero findings; ExifTool available, but no eligible metadata in the candidate.
+- Manual negative revalidation: incomplete candidate rejected. Successful revalidation covered by mocked regression test; real complete review not confirmed.
+- Remote publishing: not implemented or tested.
+
+Local candidate 0.2.2 based on `8add380`: all 12 tests passed on Windows with Python 3.12.14 using `python -B -m unittest discover -s tests`. The source-commit change test failed on the baseline and passed after the fix. A CLI smoke test with a disposable repository confirmed snapshot creation, the reported source commit, and refusal of an existing destination or dirty source. This candidate was tested locally on Windows.
+
+Local candidate 0.3.0 based on `8add380`: 28 tests passed on Windows with Python 3.12.14, Git 2.49.0.windows.1, Gitleaks 8.30.1, and ExifTool 13.64.
+
+- An account review CLI test with synthetic findings verified that the credential grouping still works alongside staged publication reviews.
+- Snapshot tests covered exported bytes, omitted paths, path collisions, byte and stream limits, and refusal on a source commit change.
+- Real scanner tests covered a synthetic Gitleaks finding mapped to its staged path and an ExifTool preview of synthetic staged PNG metadata. LFS pointers and unmapped detector findings produced coverage gaps. Grouped review decisions were validated, and editing a saved decision invalidated the review.
+- Publishing tests used disposable bare repositories. They covered explicit confirmation, exact staged contents and identity in a root commit, a nonempty destination, changed identity or staged content, and a competing creation of `main`. A separate CLI smoke test used real scanners through prepare, review, revalidate, and publish.
+- Hosted HTTPS transport and Unix-like platforms remain unverified.
+
+Local candidate 0.4.0 based on `8add380` passed 38 tests on Windows with Python 3.12.14, Git 2.49.0.windows.1, Gitleaks 8.30.1, and ExifTool 13.64. Tests covered coverage states, distinct skip reasons, masked Git ownership errors, exact matches across repositories and commit roles, and refusal to edit files changed after preview. A Windows terminal smoke test exercised hidden input, a redacted preview, an approved edit, and the rescan in a disposable checkout.
+
+Local candidate 0.5.0 based on `8add380` passed 44 tests on Windows with the same tools. Batch tests covered selection across repositories, preflight refusal on preview drift, and interrupted-write reporting. Tests also verified repo-scoped intentional labels and the affected commits and refs in history previews. A Windows terminal smoke test applied one batch across two disposable repos, then verified both working-tree edits, original indexes, and original commits.
+
+Local candidate 0.6.0 based on `8add380` passed 51 tests on Windows. New tests cover grouping and expansion, the tracked generated-file section, and staged Gitleaks coverage, including missing tools, an empty index, and index changes. Read-only scans grouped 192 SMH-Tree credential flags into 16 groups and identified all 10 tracked Python bytecode files in MetaModules. Gitleaks completed against the staged index in both repos with zero findings.
+
+Local candidate 0.7.0 based on `8add380` passed 54 tests on Windows. The new tests cover plan ranking and redaction, terminal-only exact address reveal, and the address-picker-to-editor flow. A disposable checkout smoke test used the cleanup plan to replace a machine-specific path, then confirmed it cleared in current files and remained visible in history.
+
+## Next regression coverage
+
+Broaden coverage for symlinks, submodules, external filters, local key permissions, and publication verification after transport failure. Exercise HTTPS with a disposable test server and run the suite on a Unix-like platform.
+
+No security clearance or cross-platform certification is claimed.

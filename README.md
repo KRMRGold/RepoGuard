@@ -1,0 +1,140 @@
+# RepoGuard
+
+**Local-first, manually initiated repository privacy and security inspection.**
+
+RepoGuard is a standalone Python prototype for understanding what a software repository exposes and previewing local email fixes.
+
+**Status:** Working local inspection and an initial guided publishing workflow for independent snapshots and empty destinations.
+
+## Purpose
+
+Answer questions such as:
+
+- Does this project contain accidentally committed secrets, credentials, or personal information?
+- Does Git history reveal information no longer present in the current files?
+- Do documentation, screenshots, artifacts, or metadata expose private details?
+- Are there obvious security hygiene issues worth reviewing before publication?
+- Which findings are real issues, and what could be done about them?
+
+RepoGuard reports and explains. The user can separately preview and approve a local file edit.
+
+## Non-negotiable operating principles
+
+1. **Manual initiation:** No background watchers, scheduled scans, automatic GitHub Actions, auto-fixers, or surprise operations.
+2. **Read-only targets by default:** Scans must not modify the inspected repository, its Git metadata, or its history. No automatic commits, pushes, deletes, branch changes, or credential rotation.
+3. **No execution of target code:** Never run scripts, dependency-install hooks, tests, builds, or executables from a repository simply to inspect it.
+4. **Local first:** Process files on the user's computer where feasible. Never upload files, findings, or secrets to external services without separate informed consent.
+5. **Redaction by default:** Report the type, location, and minimal masked evidence; avoid reproducing complete secret values or unnecessary personal data.
+6. **Explain uncertainty:** Distinguish confirmed issues, likely exposures, false positives, and unsupported or incomplete checks. Never equate “no findings” with “safe.”
+7. **Explicit consent for consequential actions:** Proposed remediation is a separate stage with previews and individual approval. No silent edits, especially to Git history.
+8. **Controlled scope:** The operator explicitly selects the repository and scan categories. Traversal must stay within allowed paths, treating symlinks and submodules cautiously.
+9. **No automatic remote access:** Local scans do not call GitHub or other services unless the operator deliberately enables a clearly described remote inspection.
+10. **Minimal and reversible configuration:** Prefer simple defaults, no permanent credentials, and an understandable interface.
+
+## Planned inspection categories
+
+| Category | Examples |
+| --- | --- |
+| Secrets | API tokens, passwords, private keys, committed environment files |
+| Personal information | Private emails, phone numbers, usernames, machine paths, accidental personal notes |
+| Git history | Sensitive content deleted from current files but still present in reachable history |
+| Metadata and media | EXIF, screenshots, document metadata, embedded text |
+| Repository surfaces | Docs, CI configuration, public assets, releases, packages, workflow logs |
+| Security hygiene | Overly broad permissions, exposed config, risky dependency versions (optional) |
+
+These are different checks: privacy findings should not be buried under generic dependency warnings.
+
+## Initial workflow
+
+1. Select an existing local Git repository and opt into specific checks.
+2. Preview scan scope and any limitations (e.g., incomplete history, unavailable utilities).
+3. Run a read-only inspection upon explicit command.
+4. Review a **locally generated, redacted report** with severity, confidence, path, finding type, and rationale.
+5. Decide on remediation separately. Preview an exact email replacement or removal in a tracked text file when needed.
+6. Optionally rerun checks to verify a change.
+
+## Project documentation
+
+- [Design](docs/DESIGN.md): scope, user experience, architecture, and phased delivery.
+- [Threat model](docs/THREAT-MODEL.md): privacy hazards and scanner-specific risks.
+- [Prior art](docs/PRIOR-ART.md): established tools worth integrating rather than rebuilding.
+- [Verification plan](docs/VERIFICATION.md): acceptance requirements and test strategy.
+
+## Implementation status
+
+Local scanning, public account audits, optional historical inspection, identity preflight, independent snapshot preparation, staged verification, interactive publication review and guided publishing are implemented. No automatic workflows are configured.
+
+### Clean a checkout with Codex
+
+Open the RepoGuard checkout in Codex and ask `$repoguard-cleanup` to scan a specific local checkout and propose fixes before sharing it on GitHub. The [repo-local skill](.agents/skills/repoguard-cleanup/SKILL.md) runs the same local CLI, uses the findings to propose targeted changes, and verifies approved edits with another scan.
+
+```bash
+python -m repoguard plan-cleanup ../my-repo --history --gitleaks --json
+python -m repoguard review-addresses ../my-repo --history
+```
+
+`plan-cleanup` ranks redacted findings by evidence and scope and includes skipped or failed checks. Omit `--json` for a terminal summary. `review-addresses` runs in an interactive terminal. Choose `reveal N` to view one exact address or `fix N` to preview replacing or removing it from selected lines in current tracked files. Use a contact address you intend to make public. Address review shows older file versions and commit identities when `--history` is supplied.
+
+Work through current-file fixes first and review the resulting diff. An existing GitHub repository can receive a normal cleanup commit in the user's approved Git workflow. A new empty repository can use the verified snapshot flow below. Prior exposures in commits can be investigated locally with `preview-email-history`.
+
+### Inspect local coverage and clean up an email
+
+Run these commands from the RepoGuard checkout with Python 3.12 or newer and Git. Pass the root of each local checkout you want to inspect.
+
+```bash
+python -m repoguard scan ../my-repo
+python -m repoguard scan ../my-repo --history
+python -m repoguard scan ../my-repo --history --gitleaks
+python -m repoguard scan ../my-repo --commit-emails --json
+python -m repoguard find-email ../my-repo --also ../another-repo
+python -m repoguard review-email ../my-repo --also ../another-repo
+python -m repoguard mark-email ../my-repo
+python -m repoguard unmark-email ../my-repo
+python -m repoguard preview-email-history ../my-repo --also ../another-repo
+python -m repoguard edit-email ../my-repo --file README.md --line 12
+```
+
+The scan report shows a status and counts for tracked text, historical file contents, commit emails, and historical embedded metadata. It explains why a file was skipped or why Git failed. Test and fixture paths and credential context appear alongside the relevant matches. `--history` includes commit email fields and reachable file versions. Use `--commit-emails` to check commit identities without scanning historical blobs, or `--history --exiftool` to also check supported embedded metadata in historical files when ExifTool is on the PATH.
+
+The text report shows triage hints first and groups related flags by redacted path, detector rule, and context. Groups show current, historical, and staged counts. Use `--expand GROUP` with the ID from a scan using the same repository and options, or `--details` for every group and skipped path. `--limit` sets the number of collapsed groups displayed. The JSON report includes all redacted findings, plus groups with zero-based `finding_indexes` into the `findings` array. A group can include several different values that triggered the same rule.
+
+The generated-file section uses Git-tracked paths to flag known file types and directories, including Python bytecode, caches, virtual environments, and installed JavaScript dependencies. A generated path can also appear in the skipped-content counts. With `--gitleaks`, RepoGuard checks eligible staged index blobs and reports this scope alongside the built-in working-tree and history checks. Gitleaks receives synthetic filenames, which limits filename-specific rules.
+
+`find-email` prompts for one address without echoing it. It searches current tracked text, reachable historical blobs, and author and committer email fields. `--current-only` limits the search to current tracked text. Add destinations with `--also` and use `--json` for a redacted report. History lists a representative path and blob for file matches and a commit ID and role for identity matches.
+
+`review-email` numbers matches in current tracked files. Pick numbers separated by commas or type `all`, enter a replacement or leave it blank to remove the address, and check the redacted previews. Type `apply` to save the selected lines and rescan the edited files. Each batch can edit up to 25 files across the selected checkouts. RepoGuard checks all selected files before writing and reports any files written if a later write fails.
+
+`mark-email` records an intentional address for one local repository. It remains visible in reports and becomes unavailable for selection in `review-email`. Use `unmark-email` to make it selectable again. The repository's local Git config stores a keyed fingerprint. The key lives in `~/.repoguard/email-review.key`.
+
+`preview-email-history` shows local commits with a text or identity match, descendant commit IDs that would also change, and affected local refs. Shallow history and skipped blobs are reported as coverage gaps. Use `--json` for automation. The preview reads local history and refs. Remote visibility, commit messages, and unreachable objects are outside its scope.
+
+`edit-email` prompts for the old and replacement addresses. A blank replacement removes the old address. It previews the chosen line with email values masked and requires you to type `apply`. The command changes only exact occurrences on that line, checks for a changed file before saving, and rescans the edited file. Git stages, commits, and remotes are outside this operation.
+
+### Local publication preparation
+
+Run from the RepoGuard checkout with Python 3.12 or newer and Git. Install Gitleaks and ExifTool separately for full staged verification.
+
+```bash
+python -m repoguard preflight .
+python -m repoguard prepare . --snapshot --output ../candidate
+python -m repoguard verify ../candidate
+python -m repoguard review-publication ../candidate --manifest ../candidate-review.json
+python -m repoguard revalidate ../candidate --manifest ../candidate-review.json
+python -m unittest discover -s tests
+```
+
+The snapshot is a new local repository with staged files and no commits or remote. The source must be clean. Preparation records the source commit, lists omitted paths, and stages the exact archived bytes, including Git `export-subst` replacements. It rejects path collisions, configured external clean filters, and oversized snapshots. The source and extracted archive each have a 64 MiB content limit and 10,000-entry limit. The tar stream is limited to 80 MiB. After archiving, RepoGuard checks that the source is still clean and at the same commit before creating the destination.
+
+Review previews display actual staged source and supported metadata locally. Saved manifests are redacted, use a local integrity key in `~/.repoguard/publication-review.key`, and must stay outside the candidate. Older unsigned manifests require a fresh review. External scanners use temporary staged blob copies with synthetic filenames, which limits filename-based rules. Git LFS pointers, binary files and oversized blobs are reported as coverage gaps. The commands above leave network publication to the separate `publish` command.
+
+### Publish a reviewed snapshot
+
+```bash
+python -m repoguard publish ../candidate --manifest ../candidate-review.json --remote https://github.com/OWNER/REPOSITORY.git
+```
+
+Create an empty destination first. The destination can be a plain HTTPS Git URL using your existing credentials or the absolute path to an empty local bare repository. RepoGuard previews the destination, `refs/heads/main`, and the exact author and committer names and emails. Type `publish` to approve the operation. RepoGuard revalidates the review and identity, creates one commit in temporary storage, checks that it matches the reviewed tree, and verifies the destination ref after pushing. The candidate remains available for inspection. Only the `main` ref has a creation lease. Git cannot atomically reserve an entire repository or see hidden refs, so RepoGuard checks advertised refs both before and after pushing.
+
+## License
+
+Not yet selected. No license is granted by default; choose a license before inviting reuse or contributions.
