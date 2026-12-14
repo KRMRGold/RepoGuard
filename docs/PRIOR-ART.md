@@ -23,3 +23,14 @@ Status: research shortlist. Links are references; integration and current versio
 ## Direction
 
 Prefer established scanner engines to custom secret-detection regexes. Build the novel part around *privacy context, scope transparency, report safety, and human review*. Verify tool behavior and licensing before actual integration.
+
+## Agent security and indirect prompt injection (planned)
+
+Public project descriptions reviewed on 2026-12-14; candidates are not installed, integrated or benchmarked.
+
+- [ipi-check](https://github.com/v0lka/ipi-check): repository and agent-skill prompt-injection scanner; evaluate first for its repository-wide scope and static analysis. Its optional model classification is outside the default local mode.
+- [Cisco Skill Scanner](https://github.com/cisco-ai-defense/skill-scanner): agent-skill security scanning, with static analysis and optional additional engines. Evaluate the offline static subset and disable any external or execution-based functionality.
+- [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector): agent-skill security analysis including prompt injection and supply-chain risks. Evaluate local static coverage; model and network-based checks are outside the default mode.
+- [OWASP LLM Prompt Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html) and [AI Agent Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html): guidance for layered defenses, untrusted context and agent authorization; use as design references, not scanner engines.
+
+Compare coverage on harmless synthetic fixtures, false positives on legitimate instruction files, output redaction, offline behavior, platform compatibility, license, maintenance and resource bounds before choosing an adapter. Prefer reuse over a bespoke detection engine; no dependency has been selected. Static findings are advisory, not a security guarantee.
