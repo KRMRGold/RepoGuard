@@ -58,3 +58,14 @@ Local candidate 0.7.0 based on `8add380` passed 54 tests on Windows. The new tes
 Broaden coverage for symlinks, submodules, external filters, local key permissions, and publication verification after transport failure. Exercise HTTPS with a disposable test server and run the suite on a Unix-like platform.
 
 No security clearance or cross-platform certification is claimed.
+
+## Planned agent security acceptance tests
+
+- Use harmless synthetic suspicious-text fixtures and legitimate project instruction files; measure detection and false positives separately.
+- Verify location, category, scope and confidence reporting for supported current files; test staged/history attribution when those modes are implemented.
+- Check unsupported encodings, oversized inputs, timeouts and unavailable analyzers produce visible coverage gaps.
+- Assert agent-facing reports, logs and errors contain inert redacted summaries rather than raw suspicious instructions or sensitive values.
+- Assert no network calls, model requests, target execution, file/index/ref changes or automatic remediation occur during local inspection.
+- Verify that an absent finding is reported as limited to the completed scope, not as evidence that an agent can safely trust the repository.
+
+These are planned acceptance checks, not executed test results.
