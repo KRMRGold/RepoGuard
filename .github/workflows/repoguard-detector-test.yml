@@ -1,4 +1,4 @@
-name: RepoGuard bundled detector verification
+name: RepoGuard bundled detector verification (retry)
 on:
   push:
     branches: [main]

@@ -1700,8 +1700,6 @@ def main():
         parser.error("--file and --line require edit-email")
     if args.command not in {"scan", "plan-cleanup"} and args.commit_emails:
         parser.error("--commit-emails requires scan or plan-cleanup")
-    if args.command in {"scan", "plan-cleanup"} and args.exiftool and not args.history:
-        parser.error("--exiftool requires --history for a local scan")
     if args.command in (*email_commands, "review-addresses"):
         if args.command == "edit-email" and (not args.file or not args.line or args.line < 1 or args.json):
             parser.error("edit-email requires --file and a positive --line in a terminal")
