@@ -69,3 +69,9 @@ No security clearance or cross-platform certification is claimed.
 - Verify that an absent finding is reported as limited to the completed scope, not as evidence that an agent can safely trust the repository.
 
 These are planned acceptance checks, not executed test results.
+
+## GitHub Action verification — 0.8.0
+
+- [Chess-The-Infinity run](https://github.com/KRMRGold/Chess-The-Infinity/actions/runs/49467633480): original pinned adapter passed a hosted scan (14 current files, 56 historical blobs, 40 commits, 36 observations, 3 skipped objects); aggregate results only.
+- [Expanded adapter run](https://github.com/KRMRGold/RepoGuard/actions/runs/49467943804), candidate `d526183`: Ubuntu hosted runner, `python3 -m unittest discover -s tests`: 60 tests run, 58 passed, 2 skipped. Synthetic fixture smoke test verified selected text categories, partial coverage, report output and opt-in artifact creation. No real repository finding details uploaded.
+- Live Gitleaks and ExifTool through the Action, GitHub Enterprise Server, and other runner platforms remain unverified. The temporary push-triggered verification workflow was removed; no standing workflow was enabled. Node runtime and Python pathlib deprecation warnings were observed.
