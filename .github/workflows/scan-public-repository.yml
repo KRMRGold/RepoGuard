@@ -1,0 +1,58 @@
+name: Scan public repository
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Public GitHub repository (owner/name, e.g. KRMRGold/Chess-The-Infinity)'
+        required: true
+        type: string
+      upload_report:
+        description: 'Upload redacted detailed report (public artifact; review visibility)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out trusted RepoGuard scanner
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: scanner
+          persist-credentials: false
+      - name: Clone selected public repository
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+          GIT_CONFIG_NOSYSTEM: '1'
+          GIT_CONFIG_GLOBAL: /dev/null
+          GIT_TERMINAL_PROMPT: '0'
+          GIT_ASKPASS: /bin/false
+          GIT_LFS_SKIP_SMUDGE: '1'
+        run: |
+          set -euo pipefail
+          if [[ ! "$TARGET" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$ || "$TARGET" == */. || "$TARGET" == */.. ]]; then
+            echo 'Enter a public GitHub repository in owner/name format.' >&2
+            exit 2
+          fi
+          if ! timeout 300 git -c credential.helper= -c core.hooksPath=/dev/null -c protocol.file.allow=never -c protocol.ext.allow=never -c http.followRedirects=false clone --quiet --no-recurse-submodules -- "https://github.com/${TARGET}.git" target >/dev/null 2>&1; then
+            echo 'Public repository clone failed or timed out.' >&2
+            exit 2
+          fi
+          sha=$(git -C target rev-parse --verify HEAD)
+          printf 'Target: %s\nCommit: %s\n' "$TARGET" "$sha"
+          printf 'Target: `%s`\n\nDefault-branch checkout: `%s`\n\n' "$TARGET" "$sha" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run RepoGuard
+        uses: ./scanner
+        with:
+          path: target
+          history: 'true'
+          gitleaks: 'true'
+          exiftool: 'true'
+          upload-report: ${{ inputs.upload_report && 'true' || 'false' }}

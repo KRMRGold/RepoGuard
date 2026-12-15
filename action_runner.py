@@ -189,9 +189,13 @@ def main():
             raise ValueError("Unsafe output path")
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             output.write(f"report-path={report_path}\nstatus={status}\nfinding-count={count}\n")
-        if summary and os.environ.get("GITHUB_STEP_SUMMARY"):
-            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
-                file.write(job_summary(report, status, count, shallow))
+        if summary:
+            aggregate = job_summary(report, status, count, shallow)
+            if os.environ.get("GITHUB_STEP_SUMMARY"):
+                with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
+                    file.write(aggregate)
+            # Only the allowlisted aggregate summary is safe for public logs.
+            print(aggregate)
         print(f"RepoGuard: {status}; {count} observations. Report retained locally on runner.")
         if shallow:
             print("Requested history is shallow; use a full checkout for broader coverage.")
