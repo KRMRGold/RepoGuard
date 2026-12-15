@@ -66,16 +66,15 @@ Local scanning, public account audits, optional historical inspection, identity 
 
 ### Use as a GitHub Action (candidate)
 
-From a caller workflow, check out the target with Git first, ensure Python 3.12+ is available, and invoke the composite Action. For example, after checkout:
+From a caller workflow on GitHub-hosted Ubuntu, check out the target with Git first and invoke RepoGuard. Python 3.12+ must be available (as on current hosted Ubuntu images). Gitleaks and ExifTool are enabled and automatically provisioned by default.
 
 ```yaml
 - name: RepoGuard
   id: repoguard
   uses: KRMRGold/RepoGuard@main
-  with:
-    history: 'true'
-    fail-on: never
 ```
+
+For full reachable history, use a full checkout and add `history: 'true'` under `with`.
 
 Use a reviewed full commit SHA instead of the moving `main` ref in production. For history inspection use checkout with `fetch-depth: 0`; the Action reports shallow history as incomplete. Use minimal caller permissions (`contents: read`), avoid passing secrets, and do not use privileged triggers to inspect untrusted checkout content.
 
@@ -85,16 +84,16 @@ Use a reviewed full commit SHA instead of the moving `main` ref in production. F
 | `history` | false | Reachable historical text and commit emails; full checkout recommended |
 | `commit-emails` | false | Inspect commit email metadata without historical text |
 | `categories` | all | Comma-separated built-in text rules: `possible-email`, `local-home-path`, `possible-secret`, `private-key-marker` |
-| `gitleaks` | false | Run trusted, preinstalled Gitleaks on eligible staged blobs |
-| `exiftool` | false | Run trusted, preinstalled ExifTool on supported historical media; requires history |
+| `gitleaks` | true | Run Gitleaks on eligible staged blobs; automatically provisioned on hosted Ubuntu |
+| `exiftool` | true | Inspect supported embedded metadata; automatically provisioned on hosted Ubuntu |
 | `summary` | true | Aggregate job summary with coverage and skipped reasons |
 | `upload-report` | false | Opt in to uploading the detailed redacted JSON (one-day retention) |
 | `artifact-name` | repoguard-report | Unique artifact name when uploading more than one report in a run |
 | `fail-on` | never | `never`, `findings`, `incomplete`, or `any`; scanner errors always fail |
 
-All boolean values are strings `'true'` or `'false'`. Category selection applies only to built-in text rules; separately enabled detectors retain their own scope. For local CLI category selection, repeat `--category RULE` with `scan`. Gitleaks and ExifTool must be deliberately provisioned on the runner PATH by the caller from trusted sources; a requested missing or failed detector fails the scan. Gitleaks checks staged blobs with synthetic filenames, not all history. ExifTool coverage is limited to supported historical formats.
+All boolean values are strings `'true'` or `'false'`. Category selection applies only to built-in text rules; separately enabled detectors retain their own scope. For local CLI category selection, repeat `--category RULE` with `scan`. On GitHub-hosted Ubuntu (x64/arm64), the Action provisions Gitleaks 8.30.1 using pinned upstream archive SHA-256 digests and installs ExifTool from the runner's signed Ubuntu package repositories if absent. Network access and standard hosted-runner package installation permissions are required. Other runners must provide trusted tools on PATH or explicitly opt out with `gitleaks: 'false'` or `exiftool: 'false'`. Missing or failed requested detectors fail the scan. Gitleaks checks staged blobs with synthetic filenames, not all history. ExifTool checks supported current media when history is off, or reachable committed media when history is on; unsupported formats and skipped text remain coverage gaps. Local CLI detector defaults are unchanged.
 
-Outputs: `report-path` (runner-local JSON), `status`, `finding-count` (observations, not confirmed exposures), and `artifact-url` when uploading. The default summary contains aggregate counts only; filenames, raw findings and untrusted diagnostic text are not printed. For a detailed download, opt in with `upload-report: 'true'`. Even redacted reports may contain sensitive filenames or identifiers; public-repository artifacts may be accessible to others. Review visibility before enabling upload; use a private runner/local scan for sensitive material. GitHub-hosted runner test of the original adapter succeeded on Chess-The-Infinity; the expanded adapter passed a synthetic category-selection, report-contract and artifact-upload smoke test ([run](https://github.com/KRMRGold/RepoGuard/actions/runs/49467943804)). Live external-detector execution through the Action remains unverified. Agent execution, remote audit and remediation remain outside the Action.
+Outputs: `report-path` (runner-local JSON), `status`, `finding-count` (observations, not confirmed exposures), and `artifact-url` when uploading. The default summary contains aggregate counts only; filenames, raw findings and untrusted diagnostic text are not printed. For a detailed download, opt in with `upload-report: 'true'`. Even redacted reports may contain sensitive filenames or identifiers; public-repository artifacts may be accessible to others. Review visibility before enabling upload; use a private runner/local scan for sensitive material. GitHub-hosted runner test of the original adapter succeeded on Chess-The-Infinity; the expanded adapter passed a synthetic category-selection, report-contract and artifact-upload smoke test ([run](https://github.com/KRMRGold/RepoGuard/actions/runs/49467943804)). Automatic detector provisioning and live detector execution through the Action are a new candidate pending hosted verification. Agent execution, remote audit and remediation remain outside the Action.
 
 ### Clean a checkout with Codex
 

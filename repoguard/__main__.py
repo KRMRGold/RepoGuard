@@ -343,6 +343,17 @@ def scan(root, history=False, history_only=False, exiftool=None, key=None, *,
     def add_file(data, item, *, name=None):
         nonlocal historical_duplicates
         historical = item["origin"] == "history"
+        # Without history, inspect current supported media before text decoding.
+        # With history, the existing historical collector covers committed media.
+        if exiftool and not history and not historical and len(data) <= LIMIT and data.startswith(
+                (b"\xff\xd8\xff", b"\x89PNG", b"%PDF-", b"II*\x00", b"MM\x00*")):
+            metadata["eligible"] += 1
+            try:
+                findings.extend({**item, **match} for match in inspect_embedded(data, exiftool))
+                metadata["completed"] += 1
+            except (OSError, ValueError, subprocess.SubprocessError):
+                metadata["failed"] += 1
+                skipped.append({**item, "reason": "embedded metadata inspection incomplete", "scope": "metadata"})
         text = text_for_scan(data)
         if addresses is not None:
             addresses.add_text(text, item)
@@ -392,8 +403,9 @@ def scan(root, history=False, history_only=False, exiftool=None, key=None, *,
     count = len(identity["matches"]) if pattern else identity["with_non_noreply_address"]
     surfaces["commit_emails"] = coverage_status(commit_emails, identity["checked"], count, 0, identity_error)
     metadata_hits = sum(item["category"].startswith("embedded-") for item in findings)
-    surfaces["embedded_metadata"] = coverage_status(bool(history and exiftool), metadata["completed"], metadata_hits,
-                                                    metadata["failed"], surfaces["file_history"]["reason"] if exiftool else None)
+    surfaces["embedded_metadata"] = coverage_status(bool(exiftool and (history or not history_only)),
+                                                    metadata["completed"], metadata_hits, metadata["failed"],
+                                                    surfaces["file_history" if history else "working_tree"]["reason"] if exiftool else None)
     sources = [label for enabled, label in ((not history_only, "tracked working-tree text"),
                                            (history, "reachable historical blobs"),
                                            (commit_emails, "reachable commit email fields")) if enabled]
@@ -1230,7 +1242,7 @@ def print_scan_report(report, *, limit=20, details=False, expand=()):
         "working_tree": "Tracked working-tree text",
         "file_history": "Historical file contents",
         "commit_emails": "Commit author and committer emails",
-        "embedded_metadata": "Historical embedded metadata",
+        "embedded_metadata": "Embedded metadata (history or current files)",
         "tracked_generated_files": "Tracked generated paths",
         "staged_gitleaks": "Gitleaks | staged index",
     }

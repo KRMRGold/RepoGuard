@@ -134,13 +134,10 @@ def main():
         emails = boolean(os.environ["RG_COMMIT_EMAILS"])
         policy = os.environ["RG_FAIL_ON"]
         selected = categories(os.environ.get("RG_CATEGORIES", "all"))
-        gitleaks = boolean(os.environ.get("RG_GITLEAKS", "false"))
-        exiftool = boolean(os.environ.get("RG_EXIFTOOL", "false"))
+        gitleaks = boolean(os.environ.get("RG_GITLEAKS", "true"))
+        exiftool = boolean(os.environ.get("RG_EXIFTOOL", "true"))
         summary = boolean(os.environ.get("RG_SUMMARY", "true"))
         boolean(os.environ.get("RG_UPLOAD_REPORT", "false"))
-        if exiftool and not history:
-            print("RepoGuard: exiftool requires history: true.")
-            return 2
         failure(policy, "no-matches", 0, False)
         root = checkout(os.environ["GITHUB_WORKSPACE"], os.environ["RG_PATH"])
         # Strip inherited Git overrides and avoid importing code from the target.

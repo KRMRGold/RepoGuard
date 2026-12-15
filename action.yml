@@ -17,11 +17,11 @@ inputs:
     description: Built-in text rules (all or comma-separated rule names)
     default: all
   gitleaks:
-    description: Run preinstalled Gitleaks against staged blobs (true or false)
-    default: 'false'
+    description: Run Gitleaks against staged blobs; automatically provision on hosted Ubuntu
+    default: 'true'
   exiftool:
-    description: Inspect supported historical media with preinstalled ExifTool (requires history)
-    default: 'false'
+    description: Inspect supported embedded metadata; automatically provision on hosted Ubuntu
+    default: 'true'
   summary:
     description: Write aggregate GitHub job summary (true or false)
     default: 'true'
@@ -50,6 +50,13 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Prepare RepoGuard detectors
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        RG_GITLEAKS: ${{ inputs.gitleaks }}
+        RG_EXIFTOOL: ${{ inputs.exiftool }}
+      run: bash ./setup-detectors.sh
     - id: scan
       shell: bash
       env:
