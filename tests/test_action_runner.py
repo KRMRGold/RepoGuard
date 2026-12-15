@@ -2,7 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from action_runner import boolean, checkout, classify, failure
+from action_runner import boolean, categories, checkout, classify, failure, job_summary
+from repoguard.__main__ import inspect_decoded_text
 
 
 class ActionAdapterTests(unittest.TestCase):
@@ -35,6 +36,27 @@ class ActionAdapterTests(unittest.TestCase):
             for invalid in ("../other", str(root.resolve()), "missing"):
                 with self.assertRaises((ValueError, OSError)):
                     checkout(root, invalid)
+
+    def test_categories(self):
+        self.assertEqual(categories("possible-email, private-key-marker"), ("possible-email", "private-key-marker"))
+        for bad in ("", "all,possible-email", "unknown", "possible-email,possible-email"):
+            with self.assertRaises(ValueError):
+                categories(bad)
+        content = "contact: fixture@example.invalid\\npassword = synthetic-value"
+        self.assertEqual([item["category"] for item in inspect_decoded_text(content, None, ("possible-email",))], ["possible-email"])
+
+    def test_safe_summary(self):
+        report = {"findings": [{"category": "possible-email", "path": "PRIVATE_PATH"},
+                               {"category": "UNTRUSTED_CATEGORY"}],
+                  "commit_emails": {"with_non_noreply_address": 2},
+                  "skipped": [{"reason": "binary file", "path": "PRIVATE_PATH"}, {"reason": "UNTRUSTED_REASON"}],
+                  "surfaces": {"staged_gitleaks": {"status": "failed", "checked": 0, "findings": 0, "skipped": 0,
+                                                   "reason": "Gitleaks unavailable"}}}
+        summary = job_summary(report, "failed", 4, True)
+        for expected in ("Binary file (not text): 1", "Other scan limitation: 1", "Gitleaks unavailable", "shallow", "Commit email observations | 2"):
+            self.assertIn(expected, summary)
+        for forbidden in ("PRIVATE_PATH", "UNTRUSTED_CATEGORY", "UNTRUSTED_REASON"):
+            self.assertNotIn(forbidden, summary)
 
     def test_boolean(self):
         self.assertTrue(boolean("true"))

@@ -54,10 +54,12 @@ def inspect_text(data, key=None):
     return inspect_decoded_text(content, key)
 
 
-def inspect_decoded_text(content, key):
+def inspect_decoded_text(content, key, categories=None):
     findings = []
     for i, line in enumerate(content.splitlines(), 1):
         for category, pattern in RULES.items():
+            if categories is not None and category not in categories:
+                continue
             matches = list(pattern.finditer(line))
             if category == "local-home-path":
                 urls = list(re.finditer(r"https?://[^\s\"\x27<>]+", line, re.I))
@@ -321,8 +323,10 @@ def coverage_status(enabled, checked, findings, skipped, error=None):
 
 
 def scan(root, history=False, history_only=False, exiftool=None, key=None, *,
-         commit_emails=False, email=None, continue_on_error=False, triage=False, addresses=None):
+         commit_emails=False, email=None, continue_on_error=False, triage=False, addresses=None, categories=None):
     root = repository_root(root)
+    if categories is not None and (not categories or not set(categories) <= RULES.keys()):
+        raise ValueError("Unknown or empty text categories")
     pattern = email_pattern(email) if email is not None else None
     findings, skipped, current = [], [], {}
     checked = {"working_tree": 0, "file_history": 0}
@@ -342,7 +346,7 @@ def scan(root, history=False, history_only=False, exiftool=None, key=None, *,
         text = text_for_scan(data)
         if addresses is not None:
             addresses.add_text(text, item)
-        matches = exact_email_findings(text, pattern) if pattern else inspect_decoded_text(text, key)
+        matches = exact_email_findings(text, pattern) if pattern else inspect_decoded_text(text, key, categories)
         checked["file_history" if historical else "working_tree"] += 1
         digest = blob_digest(data) if matches and not pattern else None
         for match in matches:
@@ -396,7 +400,7 @@ def scan(root, history=False, history_only=False, exiftool=None, key=None, *,
     report = {"metadata": metadata, "checked": checked["working_tree"], "history_checked": checked["file_history"],
             "historical_duplicates": historical_duplicates, "findings": findings, "skipped": skipped,
             "coverage": "; ".join(sources), "surfaces": surfaces, "commit_emails": identity,
-            "rules": ["exact-email"] if pattern else list(RULES),
+            "rules": ["exact-email"] if pattern else [rule for rule in RULES if categories is None or rule in categories],
             "limitations": ["Historical paths are representative. Unreachable objects and commit messages are outside this scan.",
                             "Untracked files, signatures, and GitHub pages are outside this local scan."]}
     if triage:
@@ -1643,6 +1647,7 @@ def main():
     parser.add_argument("--json", action="store_true", help="Print structured JSON")
     parser.add_argument("--history", action="store_true", help="Include reachable file history and commit emails")
     parser.add_argument("--commit-emails", action="store_true", help="Include commit emails without reading historical file contents")
+    parser.add_argument("--category", action="append", choices=tuple(RULES), help="Select a built-in text rule; repeat for multiple rules (scan only)")
     parser.add_argument("--also", action="append", default=[], help="Add another local repository to email search, review or history preview")
     parser.add_argument("--current-only", action="store_true", help="Limit find-email to tracked working-tree text")
     parser.add_argument("--file", help="Tracked repository-relative path for edit-email")
@@ -1671,6 +1676,8 @@ def main():
     parser.add_argument("--manifest", help="New local publication review file outside candidate")
     parser.add_argument("--remote", help="Explicit empty destination for publish")
     args = parser.parse_args()
+    if args.category and args.command != "scan":
+        parser.error("--category requires scan")
     if (args.details or args.expand) and (args.command != "scan" or args.json):
         parser.error("--details and --expand require the text output of scan")
     if args.also and args.command not in {"find-email", "review-email", "preview-email-history"}:
@@ -1898,7 +1905,7 @@ def main():
         exiftool = shutil.which("exiftool") if args.exiftool else None
         report = scan(args.repository, history=args.history, exiftool=exiftool,
                       commit_emails=args.history or args.commit_emails,
-                      continue_on_error=True, triage=True)
+                      continue_on_error=True, triage=True, categories=args.category)
         if args.exiftool and not exiftool:
             report["surfaces"]["embedded_metadata"] = coverage_status(True, 0, 0, 0, "ExifTool unavailable")
         add_staged_gitleaks(report, args.repository, args.gitleaks is True)

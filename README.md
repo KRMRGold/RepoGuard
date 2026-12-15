@@ -79,7 +79,22 @@ From a caller workflow, check out the target with Git first, ensure Python 3.12+
 
 Use a reviewed full commit SHA instead of the moving `main` ref in production. For history inspection use checkout with `fetch-depth: 0`; the Action reports shallow history as incomplete. Use minimal caller permissions (`contents: read`), avoid passing secrets, and do not use privileged triggers to inspect untrusted checkout content.
 
-Inputs: `path` (workspace-relative checkout, default `.`), `history`, `commit-emails` (both default false), and `fail-on` (`never`, `findings`, `incomplete`, `any`; default `never`). Scanner errors always fail. Outputs: `report-path` (redacted JSON in runner temporary storage), `status`, and `finding-count` (text and commit-email observations, not confirmed exposures). Reports are not uploaded or printed automatically; inspect before sharing, even when redacted. No external detectors, agent execution, remote audit or remediation in this initial adapter. GitHub runner smoke testing remains outstanding.
+| Input | Default | Purpose |
+| --- | --- | --- |
+| `path` | `.` | Checkout relative to workspace |
+| `history` | false | Reachable historical text and commit emails; full checkout recommended |
+| `commit-emails` | false | Inspect commit email metadata without historical text |
+| `categories` | all | Comma-separated built-in text rules: `possible-email`, `local-home-path`, `possible-secret`, `private-key-marker` |
+| `gitleaks` | false | Run trusted, preinstalled Gitleaks on eligible staged blobs |
+| `exiftool` | false | Run trusted, preinstalled ExifTool on supported historical media; requires history |
+| `summary` | true | Aggregate job summary with coverage and skipped reasons |
+| `upload-report` | false | Opt in to uploading the detailed redacted JSON (one-day retention) |
+| `artifact-name` | repoguard-report | Unique artifact name when uploading more than one report in a run |
+| `fail-on` | never | `never`, `findings`, `incomplete`, or `any`; scanner errors always fail |
+
+All boolean values are strings `'true'` or `'false'`. Category selection applies only to built-in text rules; separately enabled detectors retain their own scope. For local CLI category selection, repeat `--category RULE` with `scan`. Gitleaks and ExifTool must be deliberately provisioned on the runner PATH by the caller from trusted sources; a requested missing or failed detector fails the scan. Gitleaks checks staged blobs with synthetic filenames, not all history. ExifTool coverage is limited to supported historical formats.
+
+Outputs: `report-path` (runner-local JSON), `status`, `finding-count` (observations, not confirmed exposures), and `artifact-url` when uploading. The default summary contains aggregate counts only; filenames, raw findings and untrusted diagnostic text are not printed. For a detailed download, opt in with `upload-report: 'true'`. Even redacted reports may contain sensitive filenames or identifiers; public-repository artifacts may be accessible to others. Review visibility before enabling upload; use a private runner/local scan for sensitive material. GitHub-hosted runner test of the original adapter succeeded on Chess-The-Infinity; the expanded adapter is a candidate. Agent execution, remote audit and remediation remain outside the Action.
 
 ### Clean a checkout with Codex
 

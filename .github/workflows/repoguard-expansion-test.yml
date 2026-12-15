@@ -1,0 +1,53 @@
+name: RepoGuard expanded Action verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/repoguard-expansion-test.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Unit and regression tests
+        run: python3 -m unittest discover -s tests
+      - name: Create disposable synthetic repository
+        run: |
+          mkdir fixture-checkout
+          git -C fixture-checkout init
+          git -C fixture-checkout config user.name "Fixture"
+          git -C fixture-checkout config user.email "fixture@users.noreply.github.com"
+          printf 'contact: fixture@example.invalid\npassword = synthetic-value\n' > fixture-checkout/sample.txt
+          printf '\000binary' > fixture-checkout/binary.dat
+          git -C fixture-checkout add .
+          git -C fixture-checkout commit -m fixture
+      - name: Verify selected categories and download
+        id: scan
+        uses: ./
+        with:
+          path: fixture-checkout
+          categories: possible-email
+          history: 'true'
+          upload-report: 'true'
+          artifact-name: synthetic-repoguard-report
+      - name: Check report contract
+        env:
+          REPORT: ${{ steps.scan.outputs.report-path }}
+          ARTIFACT: ${{ steps.scan.outputs.artifact-url }}
+        run: |
+          python3 -I - <<'PY'
+          import json, os
+          with open(os.environ["REPORT"]) as f:
+              report = json.load(f)
+          assert report["rules"] == ["possible-email"]
+          assert report["action"]["finding_count"] == 1
+          assert report["action"]["status"] == "incomplete"
+          assert report["skipped"]
+          assert os.environ["ARTIFACT"]
+          print("Selected rules, partial coverage, report and artifact verified.")
+          PY

@@ -1,5 +1,6 @@
 """Trusted composite-action adapter. No target code or remediation is run."""
 import json
+from collections import Counter
 import os
 from pathlib import Path
 import subprocess
@@ -13,6 +14,87 @@ def boolean(value):
     if value not in ("true", "false"):
         raise ValueError("Invalid boolean input")
     return value == "true"
+
+
+TEXT_RULES = ("possible-email", "local-home-path", "possible-secret", "private-key-marker")
+SURFACE_LABELS = {
+    "working_tree": "Tracked text", "file_history": "Historical blobs",
+    "commit_emails": "Commit email metadata", "embedded_metadata": "Embedded metadata",
+    "tracked_generated_files": "Generated paths", "staged_gitleaks": "Gitleaks (staged blobs)",
+}
+SAFE_STATUSES = {"found", "no-matches", "empty", "outside-scope", "partial", "failed"}
+SKIP_REASONS = {
+    "binary file": "Binary file (not text)",
+    "invalid UTF-8 or unsupported text encoding": "Unsupported text encoding",
+    "Git LFS pointer; referenced file was not inspected": "LFS content unavailable",
+    "symlink or filesystem reparse point": "Symbolic link or reparse point",
+    "unsafe or unsupported path": "Unsupported path",
+    "not a regular file inside this checkout": "Not a regular in-scope file",
+    "tracked file missing from working tree": "Tracked file missing",
+    "could not read file": "File could not be read",
+    "historical Git object unavailable": "Git object unavailable",
+    "embedded metadata inspection incomplete": "Metadata inspection incomplete",
+    "Metadata inspection incomplete": "Metadata inspection incomplete",
+    "Binary or invalid UTF-8": "Binary or unsupported text encoding",
+    "Blob exceeds size limit": "Size limit",
+    "Unsupported or unresolved index entry": "Unsupported index entry",
+    "Detector finding could not be mapped to an index entry": "Detector mapping incomplete",
+    "file changed while being opened": "File changed during scan",
+    "file changed while being read": "File changed during scan",
+    "file exceeds the 2000000-byte limit": "Size limit",
+    "historical blob exceeds the 2000000-byte limit": "Size limit",
+}
+SAFE_ERRORS = {"Gitleaks unavailable", "Gitleaks did not complete", "ExifTool unavailable",
+               "Git timed out", "Git index changed during verification"}
+
+
+def categories(value):
+    if value == "all":
+        return TEXT_RULES
+    result = tuple(part.strip() for part in value.split(","))
+    if not result or any(part not in TEXT_RULES for part in result) or len(set(result)) != len(result):
+        raise ValueError("Invalid text categories")
+    return result
+
+
+def job_summary(report, status, count, shallow):
+    # Do not insert paths, evidence, repository-controlled strings or raw error text.
+    groups = Counter()
+    for item in report["findings"]:
+        name = item.get("category", "")
+        label = name if name in TEXT_RULES or name == "gitleaks-secret" else (
+            "embedded metadata" if name.startswith("embedded-") else "Other observation")
+        groups[label] += 1
+    groups["Commit email observations"] = report["commit_emails"]["with_non_noreply_address"]
+    lines = ["## RepoGuard", "", f"**Status:** {status} | **Observations:** {count}", "",
+             "Potential observations, not confirmed exposures. No matches does not establish safety.", "",
+             "| Finding category | Count |", "| --- | ---: |"]
+    lines.extend(f"| {label} | {n} |" for label, n in sorted(groups.items()))
+    lines.extend(["", "| Inspection | Status | Checked | Matches | Skipped |",
+                  "| --- | --- | ---: | ---: | ---: |"])
+    for key, label in SURFACE_LABELS.items():
+        info = report["surfaces"].get(key)
+        if info is None:
+            continue
+        state = info["status"] if info["status"] in SAFE_STATUSES else "unknown"
+        lines.append(f"| {label} | {state} | {int(info['checked'])} | {int(info['findings'])} | {int(info['skipped'])} |")
+    diagnostics = [f"- {label}: {report['surfaces'][key]['reason']}"
+                   for key, label in SURFACE_LABELS.items() if key in report["surfaces"]
+                   and report["surfaces"][key].get("reason") in SAFE_ERRORS]
+    skipped = Counter(SKIP_REASONS.get(item.get("reason"), "Other scan limitation")
+                      for item in report["skipped"])
+    lines.extend(["", "### Skipped objects"])
+    if skipped:
+        lines.extend(f"- {label}: {n}" for label, n in sorted(skipped.items()))
+    else:
+        lines.append("- None reported.")
+    if diagnostics:
+        lines.extend(["", "### Detector diagnostics", *diagnostics])
+    if shallow:
+        lines.extend(["", "Requested history is shallow; use a full checkout for broader coverage."])
+    lines.extend(["", "Detailed redacted JSON stays on the runner unless explicitly uploaded.",
+                  "The report can still contain sensitive filenames and identifiers."])
+    return "\n".join(lines) + "\n"
 
 
 def checkout(workspace, relative):
@@ -51,6 +133,14 @@ def main():
         history = boolean(os.environ["RG_HISTORY"])
         emails = boolean(os.environ["RG_COMMIT_EMAILS"])
         policy = os.environ["RG_FAIL_ON"]
+        selected = categories(os.environ.get("RG_CATEGORIES", "all"))
+        gitleaks = boolean(os.environ.get("RG_GITLEAKS", "false"))
+        exiftool = boolean(os.environ.get("RG_EXIFTOOL", "false"))
+        summary = boolean(os.environ.get("RG_SUMMARY", "true"))
+        boolean(os.environ.get("RG_UPLOAD_REPORT", "false"))
+        if exiftool and not history:
+            print("RepoGuard: exiftool requires history: true.")
+            return 2
         failure(policy, "no-matches", 0, False)
         root = checkout(os.environ["GITHUB_WORKSPACE"], os.environ["RG_PATH"])
         # Strip inherited Git overrides and avoid importing code from the target.
@@ -73,6 +163,12 @@ def main():
             args.append("--history")
         if emails:
             args.append("--commit-emails")
+        for category in selected:
+            args.extend(["--category", category])
+        if gitleaks:
+            args.append("--gitleaks")
+        if exiftool:
+            args.append("--exiftool")
         result = subprocess.run(args, cwd=ACTION_ROOT, env=env, capture_output=True, timeout=900)
         report = json.loads(result.stdout)
         if result.returncode not in (0, 1, 2):
@@ -84,7 +180,8 @@ def main():
             status = "failed"
         report["action"] = {"status": status, "shallow_history": shallow,
                             "history_requested": history, "commit_emails_requested": history or emails,
-                            "finding_count": count}
+                            "finding_count": count, "text_categories": list(selected),
+                            "gitleaks_requested": gitleaks, "exiftool_requested": exiftool}
         # Private temporary report, no raw report content in workflow logs.
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", prefix="repoguard-",
                                          suffix=".json", dir=os.environ["RUNNER_TEMP"], delete=False) as file:
@@ -95,6 +192,9 @@ def main():
             raise ValueError("Unsafe output path")
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             output.write(f"report-path={report_path}\nstatus={status}\nfinding-count={count}\n")
+        if summary and os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
+                file.write(job_summary(report, status, count, shallow))
         print(f"RepoGuard: {status}; {count} observations. Report retained locally on runner.")
         if shallow:
             print("Requested history is shallow; use a full checkout for broader coverage.")
