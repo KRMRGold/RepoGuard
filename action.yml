@@ -1,0 +1,40 @@
+name: RepoGuard
+description: Read-only repository privacy and security inspection
+branding:
+  icon: shield
+  color: blue
+inputs:
+  path:
+    description: Git checkout path relative to GITHUB_WORKSPACE
+    default: '.'
+  history:
+    description: Scan reachable history and commit emails (true or false)
+    default: 'false'
+  commit-emails:
+    description: Inspect reachable commit email fields (true or false)
+    default: 'false'
+  fail-on:
+    description: Policy (never, findings, incomplete, any); scanner failures always fail
+    default: never
+outputs:
+  report-path:
+    description: Local path to redacted JSON; not uploaded automatically
+    value: ${{ steps.scan.outputs.report-path }}
+  status:
+    description: no-matches, findings, incomplete, or failed
+    value: ${{ steps.scan.outputs.status }}
+  finding-count:
+    description: Number of text and commit-email observations
+    value: ${{ steps.scan.outputs.finding-count }}
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        RG_ACTION_PATH: ${{ github.action_path }}
+        RG_PATH: ${{ inputs.path }}
+        RG_HISTORY: ${{ inputs.history }}
+        RG_COMMIT_EMAILS: ${{ inputs.commit-emails }}
+        RG_FAIL_ON: ${{ inputs.fail-on }}
+      run: python3 -I "$RG_ACTION_PATH/action_runner.py"

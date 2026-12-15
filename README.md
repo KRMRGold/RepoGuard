@@ -20,7 +20,7 @@ RepoGuard reports and explains. The user can separately preview and approve a lo
 
 ## Non-negotiable operating principles
 
-1. **Manual initiation:** No background watchers, scheduled scans, automatic GitHub Actions, auto-fixers, or surprise operations.
+1. **Manual initiation:** No background watchers, self-installed triggers, auto-fixers, or surprise operations. Consumers may explicitly invoke the read-only Action in their own workflows.
 2. **Read-only targets by default:** Scans must not modify the inspected repository, its Git metadata, or its history. No automatic commits, pushes, deletes, branch changes, or credential rotation.
 3. **No execution of target code:** Never run scripts, dependency-install hooks, tests, builds, or executables from a repository simply to inspect it.
 4. **Local first:** Process files on the user's computer where feasible. Never upload files, findings, or secrets to external services without separate informed consent.
@@ -62,7 +62,24 @@ These are different checks: privacy findings should not be buried under generic 
 
 ## Implementation status
 
-Local scanning, public account audits, optional historical inspection, identity preflight, independent snapshot preparation, staged verification, interactive publication review and guided publishing are implemented. No automatic workflows are configured.
+Local scanning, public account audits, optional historical inspection, identity preflight, independent snapshot preparation, staged verification, interactive publication review and guided publishing are implemented. A reusable GitHub Action adapter is available as a candidate; no automatic workflows are configured.
+
+### Use as a GitHub Action (candidate)
+
+From a caller workflow, check out the target with Git first, ensure Python 3.12+ is available, and invoke the composite Action. For example, after checkout:
+
+```yaml
+- name: RepoGuard
+  id: repoguard
+  uses: KRMRGold/RepoGuard@main
+  with:
+    history: 'true'
+    fail-on: never
+```
+
+Use a reviewed full commit SHA instead of the moving `main` ref in production. For history inspection use checkout with `fetch-depth: 0`; the Action reports shallow history as incomplete. Use minimal caller permissions (`contents: read`), avoid passing secrets, and do not use privileged triggers to inspect untrusted checkout content.
+
+Inputs: `path` (workspace-relative checkout, default `.`), `history`, `commit-emails` (both default false), and `fail-on` (`never`, `findings`, `incomplete`, `any`; default `never`). Scanner errors always fail. Outputs: `report-path` (redacted JSON in runner temporary storage), `status`, and `finding-count` (text and commit-email observations, not confirmed exposures). Reports are not uploaded or printed automatically; inspect before sharing, even when redacted. No external detectors, agent execution, remote audit or remediation in this initial adapter. GitHub runner smoke testing remains outstanding.
 
 ### Clean a checkout with Codex
 

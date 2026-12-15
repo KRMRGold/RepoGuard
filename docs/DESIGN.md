@@ -46,7 +46,7 @@ Design must explicitly address symlinks, submodules, Git LFS pointers, binary fi
 
 ## Automation boundary
 
-There are **no scheduled jobs, repository hooks, push-triggered scans, auto-fixes, or default remote connections**. The tool runs only when asked. Even a read-only scan should show its scope and any local output it will create. Adding a CI workflow to RepoGuard itself would require an explicit later design decision; CI must never be assumed to scan or modify a user's other projects.
+There are **no self-installed scheduled jobs, repository hooks, auto-fixes, or default remote connections**. The tool runs only when asked directly or invoked by a consumer's explicitly configured workflow. Even a read-only scan should show its scope and any local output it will create. Adding a CI workflow to RepoGuard itself would require an explicit later design decision; CI must never be assumed to scan or modify a user's other projects.
 
 ## Milestones
 
@@ -157,7 +157,7 @@ The exact metadata taxonomy, supported formats, and integration contract remain 
 
 ## Planned extension — Reusable GitHub Action and CI integration
 
-**Status: proposed; not implemented.** Offer RepoGuard as a public, reusable GitHub Action that consumers explicitly reference in their own workflows (for example, `KRMRGold/RepoGuard@<released-commit-sha>`). Reuse the same local Python CLI and redacted reporting contracts; the Action should be a thin adapter, not a second scanner or a hosted service. A composite Action with root `action.yml` is the initial packaging candidate; a reusable workflow or standalone CLI distribution can complement it later.
+**Status: initial composite Action candidate; runner verification pending.** Offer RepoGuard as a public, reusable GitHub Action that consumers explicitly reference in their own workflows (for example, `KRMRGold/RepoGuard@<released-commit-sha>`). Reuse the same local Python CLI and redacted reporting contracts; the Action should be a thin adapter, not a second scanner or a hosted service. A composite Action with root `action.yml` is the initial packaging candidate; a reusable workflow or standalone CLI distribution can complement it later.
 
 - Provide explicit inputs for scan scope, current files versus available history, supported scan categories, report format, and optional failure policy. Expose redacted machine-readable results, coverage and meaningful exit status; distinguish findings from scan errors or incomplete coverage. Default to report-only, with no automatic fixes, publication or history modification.
 - The caller chooses whether to run manually, on pull requests, pushes or other pipeline events. RepoGuard does not install triggers or configure other repositories. Start with a caller-supplied checkout and document shallow-history limitations. Use minimal read permissions, no required secrets or external model services, and no execution of target repository scripts or agent instructions. Treat paths, configuration and report content as untrusted; keep raw sensitive evidence out of logs, annotations and artifacts. Any report upload or additional remote inspection is separately opt-in.
