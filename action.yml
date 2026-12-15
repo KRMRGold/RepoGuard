@@ -17,11 +17,14 @@ inputs:
     description: Built-in text rules (all or comma-separated rule names)
     default: all
   gitleaks:
-    description: Run Gitleaks against staged blobs; automatically provision on hosted Ubuntu
+    description: Run Gitleaks against staged blobs and reachable history when history is enabled
     default: 'true'
   exiftool:
     description: Inspect supported embedded metadata; automatically provision on hosted Ubuntu
     default: 'true'
+  security-checks:
+    description: Run Trivy on supported staged dependency and configuration files (opt-in for reusable Action)
+    default: 'false'
   summary:
     description: Write aggregate GitHub job summary (true or false)
     default: 'true'
@@ -56,6 +59,7 @@ runs:
       env:
         RG_GITLEAKS: ${{ inputs.gitleaks }}
         RG_EXIFTOOL: ${{ inputs.exiftool }}
+        RG_TRIVY: ${{ inputs.security-checks }}
       run: bash ./setup-detectors.sh
     - id: scan
       shell: bash
@@ -68,6 +72,7 @@ runs:
         RG_CATEGORIES: ${{ inputs.categories }}
         RG_GITLEAKS: ${{ inputs.gitleaks }}
         RG_EXIFTOOL: ${{ inputs.exiftool }}
+        RG_TRIVY: ${{ inputs.security-checks }}
         RG_SUMMARY: ${{ inputs.summary }}
         RG_UPLOAD_REPORT: ${{ inputs.upload-report }}
       run: python3 -I "$RG_ACTION_PATH/action_runner.py"

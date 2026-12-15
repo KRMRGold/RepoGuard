@@ -8,6 +8,9 @@ import sys
 import tempfile
 
 ACTION_ROOT = Path(__file__).resolve().parent
+# -I omits the script directory; import only from the trusted Action checkout.
+sys.path.insert(0, str(ACTION_ROOT))
+from security_checks import add_history_gitleaks, add_trivy
 
 
 def boolean(value):
@@ -21,6 +24,9 @@ SURFACE_LABELS = {
     "working_tree": "Tracked text", "file_history": "Historical blobs",
     "commit_emails": "Git identity metadata", "embedded_metadata": "Embedded metadata",
     "tracked_generated_files": "Generated paths", "staged_gitleaks": "Gitleaks (staged blobs)",
+    "historical_gitleaks": "Gitleaks (reachable commits)",
+    "dependency_vulnerabilities": "Trivy dependencies (packages)",
+    "configuration_findings": "Trivy configurations (files)",
 }
 SAFE_STATUSES = {"found", "no-matches", "empty", "outside-scope", "partial", "failed"}
 SKIP_REASONS = {
@@ -45,7 +51,9 @@ SKIP_REASONS = {
     "historical blob exceeds the 2000000-byte limit": "Size limit",
 }
 SAFE_ERRORS = {"Gitleaks unavailable", "Gitleaks did not complete", "ExifTool unavailable",
-               "Git timed out", "Git index changed during verification"}
+               "Git timed out", "Git index changed during verification",
+               "Historical Gitleaks unavailable", "Historical Gitleaks did not complete",
+               "Trivy unavailable", "Trivy did not complete"}
 
 
 def categories(value):
@@ -59,6 +67,9 @@ def categories(value):
 
 CATEGORY_LABELS = {
     "gitleaks-secret": "Gitleaks credential matches",
+    "historical-gitleaks-secret": "Historical Gitleaks credential matches",
+    "dependency-vulnerability": "Dependency vulnerability matches",
+    "configuration-finding": "Configuration security findings",
     "private-key-marker": "Private key markers",
     "possible-secret": "Credential-like text (heuristic)",
     "possible-email": "Email-shaped text (privacy)",
@@ -74,7 +85,7 @@ def job_summary(report, status, count, shallow):
     groups = Counter()
     for item in report["findings"]:
         name = item.get("category", "")
-        label = name if name in TEXT_RULES or name == "gitleaks-secret" else (
+        label = name if name in CATEGORY_LABELS else (
             "embedded metadata" if name.startswith("embedded-") else "Other observation")
         groups[label] += 1
     lines = ["## RepoGuard", "", f"**Status:** {status} | **Observations:** {count}", "",
@@ -86,8 +97,14 @@ def job_summary(report, status, count, shallow):
     identity = report["commit_emails"]["with_non_noreply_address"]
     if report["surfaces"].get("commit_emails", {}).get("status") != "outside-scope":
         lines.extend(["", f"Git identity metadata (informational): {identity} commits with non-noreply addresses. Public attribution may be intentional; this is not a credential finding."])
-    if groups["gitleaks-secret"] or groups["private-key-marker"]:
+    if groups["gitleaks-secret"] or groups["historical-gitleaks-secret"] or groups["private-key-marker"]:
         lines.extend(["", "Review credential matches first. Revoke or rotate confirmed exposed credentials before cleanup."])
+    for category, label in (("dependency-vulnerability", "Dependency severity"), ("configuration-finding", "Configuration severity")):
+        levels = Counter(f.get("severity") if f.get("severity") in {"CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"} else "UNKNOWN"
+                         for f in report["findings"] if f.get("category") == category)
+        if levels:
+            lines.extend(["", label + ": " + ", ".join(f"{level}: {levels[level]}" for level in
+                          ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN") if levels[level])])
     generated = report["surfaces"].get("tracked_generated_files", {})
     if generated.get("findings"):
         lines.extend(["", f"Tracked generated paths: {int(generated['findings'])}. Review whether they belong in version control."])
@@ -157,6 +174,7 @@ def main():
         selected = categories(os.environ.get("RG_CATEGORIES", "all"))
         gitleaks = boolean(os.environ.get("RG_GITLEAKS", "true"))
         exiftool = boolean(os.environ.get("RG_EXIFTOOL", "true"))
+        trivy = boolean(os.environ.get("RG_TRIVY", "false"))
         summary = boolean(os.environ.get("RG_SUMMARY", "true"))
         boolean(os.environ.get("RG_UPLOAD_REPORT", "false"))
         failure(policy, "no-matches", 0, False)
@@ -193,13 +211,18 @@ def main():
             raise ValueError("Unexpected scanner exit")
         if result.returncode == 2 and "surfaces" not in report:
             raise ValueError("Scanner failed")
+        if history and gitleaks:
+            add_history_gitleaks(report, root)
+        if trivy:
+            add_trivy(report, root)
         status, count, incomplete = classify(report, shallow)
         if result.returncode == 2:
             status = "failed"
         report["action"] = {"status": status, "shallow_history": shallow,
                             "history_requested": history, "commit_emails_requested": history or emails,
                             "finding_count": count, "text_categories": list(selected),
-                            "gitleaks_requested": gitleaks, "exiftool_requested": exiftool}
+                            "gitleaks_requested": gitleaks, "exiftool_requested": exiftool,
+                            "historical_gitleaks_requested": history and gitleaks, "trivy_requested": trivy}
         # Private temporary report, no raw report content in workflow logs.
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", prefix="repoguard-",
                                          suffix=".json", dir=os.environ["RUNNER_TEMP"], delete=False) as file:

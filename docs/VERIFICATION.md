@@ -89,3 +89,7 @@ Local static verification: YAML parsed; only `workflow_dispatch` trigger and rea
 ## Public scan presets — candidate
 
 Added full/credentials/privacy presets, optional history, canonical HTTPS GitHub URL normalization, download-oriented report wording, credential-first aggregate summary, informational Git identities, and a summary regression fixture. Existing CLI and composite action input/output contract retained. Hosted workflow execution, full regression suite and live detector verification remain NOT RUN for this revision; verify all presets, both target formats, history off, rejected unsafe input, safe logs and optional report behavior before release. Historical Gitleaks and hosted account scanning are deferred.
+
+## Expanded hosted security checks — candidate
+
+Added regression fixtures for normalized Trivy output (redaction, failed versus passing checks), historical Gitleaks success/failure, staged snapshot scope and missing Trivy. Verify actual test results separately; no hosted scanner run or full regression suite executed for this candidate. Live acceptance: scan a disposable public repository with synthetic historical credentials, a known vulnerable lockfile and an insecure Dockerfile; verify separate current/history coverage, severity counts, empty scope, offline dependency lookup, no execution of repository code, masked output, and unchanged target refs. Confirm pinned installation on hosted Ubuntu and failure handling when the vulnerability database is unavailable.
