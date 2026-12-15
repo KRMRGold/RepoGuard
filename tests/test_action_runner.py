@@ -53,10 +53,24 @@ class ActionAdapterTests(unittest.TestCase):
                   "surfaces": {"staged_gitleaks": {"status": "failed", "checked": 0, "findings": 0, "skipped": 0,
                                                    "reason": "Gitleaks unavailable"}}}
         summary = job_summary(report, "failed", 4, True)
-        for expected in ("Binary file (not text): 1", "Other scan limitation: 1", "Gitleaks unavailable", "shallow", "Commit email observations | 2"):
+        for expected in ("Binary file (not text): 1", "Other scan limitation: 1", "Gitleaks unavailable", "shallow", "Git identity metadata (informational): 2"):
             self.assertIn(expected, summary)
         for forbidden in ("PRIVATE_PATH", "UNTRUSTED_CATEGORY", "UNTRUSTED_REASON"):
             self.assertNotIn(forbidden, summary)
+
+    def test_summary_prioritizes_credentials_and_separates_identity(self):
+        report = {
+            "findings": [{"category": "possible-email"}, {"category": "gitleaks-secret"},
+                         {"category": "private-key-marker"}, {"category": "possible-secret"}],
+            "commit_emails": {"with_non_noreply_address": 3},
+            "skipped": [],
+            "surfaces": {"tracked_generated_files": {"status": "found", "checked": 5, "findings": 2, "skipped": 0}},
+        }
+        summary = job_summary(report, "findings", 7, False)
+        self.assertLess(summary.index("Gitleaks credential matches"), summary.index("Email-shaped text"))
+        self.assertIn("Git identity metadata (informational): 3", summary)
+        self.assertIn("Tracked generated paths: 2", summary)
+        self.assertIn("Review credential matches first", summary)
 
     def test_boolean(self):
         self.assertTrue(boolean("true"))

@@ -19,7 +19,7 @@ def boolean(value):
 TEXT_RULES = ("possible-email", "local-home-path", "possible-secret", "private-key-marker")
 SURFACE_LABELS = {
     "working_tree": "Tracked text", "file_history": "Historical blobs",
-    "commit_emails": "Commit email metadata", "embedded_metadata": "Embedded metadata",
+    "commit_emails": "Git identity metadata", "embedded_metadata": "Embedded metadata",
     "tracked_generated_files": "Generated paths", "staged_gitleaks": "Gitleaks (staged blobs)",
 }
 SAFE_STATUSES = {"found", "no-matches", "empty", "outside-scope", "partial", "failed"}
@@ -57,6 +57,18 @@ def categories(value):
     return result
 
 
+CATEGORY_LABELS = {
+    "gitleaks-secret": "Gitleaks credential matches",
+    "private-key-marker": "Private key markers",
+    "possible-secret": "Credential-like text (heuristic)",
+    "possible-email": "Email-shaped text (privacy)",
+    "local-home-path": "Machine-specific path patterns",
+    "embedded metadata": "Embedded metadata",
+    "Other observation": "Other observations",
+}
+CATEGORY_ORDER = tuple(CATEGORY_LABELS)
+
+
 def job_summary(report, status, count, shallow):
     # Do not insert paths, evidence, repository-controlled strings or raw error text.
     groups = Counter()
@@ -65,11 +77,20 @@ def job_summary(report, status, count, shallow):
         label = name if name in TEXT_RULES or name == "gitleaks-secret" else (
             "embedded metadata" if name.startswith("embedded-") else "Other observation")
         groups[label] += 1
-    groups["Commit email observations"] = report["commit_emails"]["with_non_noreply_address"]
     lines = ["## RepoGuard", "", f"**Status:** {status} | **Observations:** {count}", "",
              "Potential observations, not confirmed exposures. No matches does not establish safety.", "",
              "| Finding category | Count |", "| --- | ---: |"]
-    lines.extend(f"| {label} | {n} |" for label, n in sorted(groups.items()))
+    lines.extend(f"| {CATEGORY_LABELS[label]} | {groups[label]} |" for label in CATEGORY_ORDER if label in groups)
+    if not groups:
+        lines.append("| No reported text or detector matches | 0 |")
+    identity = report["commit_emails"]["with_non_noreply_address"]
+    if report["surfaces"].get("commit_emails", {}).get("status") != "outside-scope":
+        lines.extend(["", f"Git identity metadata (informational): {identity} commits with non-noreply addresses. Public attribution may be intentional; this is not a credential finding."])
+    if groups["gitleaks-secret"] or groups["private-key-marker"]:
+        lines.extend(["", "Review credential matches first. Revoke or rotate confirmed exposed credentials before cleanup."])
+    generated = report["surfaces"].get("tracked_generated_files", {})
+    if generated.get("findings"):
+        lines.extend(["", f"Tracked generated paths: {int(generated['findings'])}. Review whether they belong in version control."])
     lines.extend(["", "| Inspection | Status | Checked | Matches | Skipped |",
                   "| --- | --- | ---: | ---: | ---: |"])
     for key, label in SURFACE_LABELS.items():
@@ -92,7 +113,7 @@ def job_summary(report, status, count, shallow):
         lines.extend(["", "### Detector diagnostics", *diagnostics])
     if shallow:
         lines.extend(["", "Requested history is shallow; use a full checkout for broader coverage."])
-    lines.extend(["", "Detailed redacted JSON stays on the runner unless explicitly uploaded.",
+    lines.extend(["", "Detailed report download is optional; masked reports may still be public.",
                   "The report can still contain sensitive filenames and identifiers."])
     return "\n".join(lines) + "\n"
 

@@ -4,11 +4,25 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: 'Public GitHub repository (owner/name, e.g. KRMRGold/Chess-The-Infinity)'
+        description: 'Public GitHub repository (owner/name or GitHub URL)'
         required: true
         type: string
+      scan_type:
+        description: 'Inspection focus'
+        required: true
+        default: Full inspection
+        type: choice
+        options:
+          - Full inspection
+          - Secrets and credentials
+          - Privacy and file metadata
+      history:
+        description: 'Include reachable Git history'
+        required: false
+        default: true
+        type: boolean
       upload_report:
-        description: 'Upload redacted detailed report (public artifact; review visibility)'
+        description: 'Download detailed report (masked values; publicly accessible)'
         required: false
         default: false
         type: boolean
@@ -37,8 +51,11 @@ jobs:
           GIT_LFS_SKIP_SMUDGE: '1'
         run: |
           set -euo pipefail
+          TARGET=${TARGET#https://github.com/}
+          TARGET=${TARGET%/}
+          TARGET=${TARGET%.git}
           if [[ ! "$TARGET" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$ || "$TARGET" == */. || "$TARGET" == */.. ]]; then
-            echo 'Enter a public GitHub repository in owner/name format.' >&2
+            echo 'Enter a public GitHub repository in owner/name format or as an HTTPS GitHub URL.' >&2
             exit 2
           fi
           if ! timeout 300 git -c credential.helper= -c core.hooksPath=/dev/null -c protocol.file.allow=never -c protocol.ext.allow=never -c http.followRedirects=false clone --quiet --no-recurse-submodules -- "https://github.com/${TARGET}.git" target >/dev/null 2>&1; then
@@ -52,7 +69,8 @@ jobs:
         uses: ./scanner
         with:
           path: target
-          history: 'true'
-          gitleaks: 'true'
-          exiftool: 'true'
+          history: ${{ inputs.history && 'true' || 'false' }}
+          categories: ${{ inputs.scan_type == 'Secrets and credentials' && 'possible-secret,private-key-marker' || inputs.scan_type == 'Privacy and file metadata' && 'possible-email,local-home-path' || 'all' }}
+          gitleaks: ${{ inputs.scan_type != 'Privacy and file metadata' && 'true' || 'false' }}
+          exiftool: ${{ inputs.scan_type != 'Secrets and credentials' && 'true' || 'false' }}
           upload-report: ${{ inputs.upload_report && 'true' || 'false' }}
