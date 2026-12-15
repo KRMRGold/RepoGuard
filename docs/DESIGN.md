@@ -144,3 +144,13 @@ For future development, run the full test suite before and after changes, keep d
 - Intended use: inspect a repository or instruction package before exposing it to an agent. A clean scan is not proof of safety; agent-side least privilege, trust boundaries and explicit action approval remain necessary.
 
 See [Threat Model](THREAT-MODEL.md) and [Verification Plan](VERIFICATION.md) for the corresponding safety requirements.
+
+## Planned extension — Identity, pipeline and agent workflow metadata
+
+**Status: exploratory; not implemented.** Extend repository privacy and security inspection to metadata associated with users, automated pipelines, and AI-agent workflows. Inventory identity and provenance information (author/committer and account references, local paths, machine identifiers), CI/CD workflow configuration and artifact/log references, and agent manifests, instruction files, tool configuration, and workflow state where present within the authorized scope. Identify unintended disclosure, sensitive configuration, and trust-boundary concerns; distinguish intentional public attribution and legitimate configuration from findings requiring review.
+
+- Reuse existing identity, metadata, history, and repository-surface collectors and the planned agent-security inspection. Review established formats such as Git identity fields, CI workflow YAML, and existing agent instruction/configuration conventions before inventing new schemas.
+- Make redacted, versioned findings and coverage metadata useful to human reviewers and optionally to external scripts, CI pipelines, and agentic workflows through the existing machine-readable reporting/cleanup-plan interfaces. Keep raw personal data, credentials, and untrusted instructions out of exported reports by default.
+- Remain local and read-only by default. Do not execute inspected pipelines or agents, fetch remote logs or artifacts without authorization, or introduce automatic hooks, scheduled scans, or remediation. Record unsupported surfaces and distinguish observed metadata from inferred relationships.
+
+The exact metadata taxonomy, supported formats, and integration contract remain open research questions.
