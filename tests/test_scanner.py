@@ -121,7 +121,9 @@ class LocalReviewTests(unittest.TestCase):
 
     def test_cleanup_plan_ranks_concrete_file_actions_and_preserves_redaction(self):
         self.write("README.md", f"Contact: {self.address}\n".encode())
-        self.write("settings.txt", b"-----BEGIN PRIVATE KEY-----")
+        self.write("settings.txt", b"-----BEGIN PRIVATE KEY-----\n"
+                   b"MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7fixture\n"
+                   b"-----END PRIVATE KEY-----\n")
         self.write("tests/example.txt", b"token = fixture-placeholder")
         self.write("cache.pyc", b"\0fixture")
         git(self.repo, "commit", "-m", "synthetic fixtures")

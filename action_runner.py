@@ -166,8 +166,19 @@ def classify(report, shallow):
     surfaces = report["surfaces"]
     count = len(report["findings"]) + report["commit_emails"]["with_non_noreply_address"]
     failed = any(item["status"] == "failed" for item in surfaces.values())
-    incomplete = shallow or any(item["status"] == "partial" for item in surfaces.values())
-    status = "failed" if failed else "incomplete" if incomplete else "findings" if count else "no-matches"
+    partial = any(item["status"] == "partial" for item in surfaces.values())
+    # A binary file is not a coverage failure for text rules: it is expected
+    # in most repositories, and the metadata/credential detectors cover
+    # their own surfaces.  Gating review on it would fail every repository
+    # with an image in its history.  Every other skip reason (oversized,
+    # unreadable, LFS, unsupported encoding, unmapped detector finding) and
+    # any unexplained partial surface still counts as incomplete.
+    benign_skips = sum(1 for item in report.get("skipped", [])
+                       if item.get("reason") == "binary file")
+    total_skips = sum(int(item.get("skipped", 0)) for item in surfaces.values())
+    incomplete = shallow or total_skips > benign_skips or (
+        partial and not total_skips)
+    status = "failed" if failed else "incomplete" if (partial or shallow) else "findings" if count else "no-matches"
     return status, count, incomplete
 
 

@@ -80,8 +80,10 @@ class PublicationTests(unittest.TestCase):
         report = verify_staged(self.root, use_exiftool=False)
         self.assertEqual(report["gitleaks_status"], "complete")
         hits = [item for item in report["findings"] if item["category"] == "gitleaks-secret"]
-        self.assertIn({"category": "gitleaks-secret", "path": safe_path(relative),
-                       "line": 1, "evidence": "[REDACTED]"}, hits)
+        self.assertTrue(any(
+            item["path"] == safe_path(relative) and item["line"] == 1
+            and item["evidence"] == "[REDACTED]"
+            and item.get("disposition") == "likely-exposure" for item in hits))
         self.assertNotIn(marker, json.dumps(report))
         self.assertFalse(report["skipped"])
 

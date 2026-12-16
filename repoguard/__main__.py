@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import urlsplit
 
-from .finding_quality import annotate_report, text_disposition, LABELS
+from .finding_quality import annotate_report, text_disposition, LABELS, SECRET_KEYWORD
 from .cleanup import cleanup_plan, print_cleanup_plan
 from .email_history import preview_history
 from .email_review import AddressInventory, commit_email_report, email_pattern, exact_email_findings, read_email, replace_email_lines
@@ -32,10 +32,23 @@ ARCHIVE_BYTES = 80 * 1024 * 1024
 LFS_HEADER = b"version https://git-lfs.github.com/spec/v1"
 RULES = {
     "possible-email": re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}"),
-    "local-home-path": re.compile(r"(?:[A-Za-z]:[\\/]Users[\\/]|/home/|/Users/)[^\s/\\]+", re.I),
-    "possible-secret": re.compile(r"""(?:api[_-]?key|password|secret|token)\s*[:=]\s*["']?[^\s"']{8,}""", re.I),
+    # Case-sensitive on purpose: real paths are /home/<user> and
+    # /Users/<user>, while prose such as "arrows/Home/End" is not a path.
+    # The username charset excludes regex punctuation so scanner source and
+    # documentation about paths do not flag themselves.
+    "local-home-path": re.compile(
+        r"(?:[A-Za-z]:[\\/][Uu]sers[\\/]|/home/|/Users/)"
+        r"(?:[A-Za-z0-9._-]+|<[^<>\s]+>|\{[^}\s]+\}|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|%[A-Za-z_][A-Za-z0-9_]*%)"),
+    "possible-secret": re.compile(
+        SECRET_KEYWORD + r"""["']?\s*(?::=|=>|[:=])\s*[A-Za-z]{0,2}["']?[^\s"']{6,}""", re.I),
     "private-key-marker": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
 }
+# Retina asset names (logo@2x.png) and similar file references are shaped
+# like email addresses but their "TLD" is a file extension, never a domain.
+EMAIL_ASSET_SUFFIXES = frozenset({
+    "png", "jpg", "jpeg", "gif", "svg", "webp", "ico", "bmp", "tiff",
+    "avif", "css", "js", "json", "html", "txt", "md",
+})
 
 def credential_context(line):
     # Hints only: never suppress a match based on syntax or path.
@@ -57,7 +70,8 @@ def inspect_text(data, key=None):
 
 def inspect_decoded_text(content, key, categories=None):
     findings = []
-    for i, line in enumerate(content.splitlines(), 1):
+    lines = content.splitlines()
+    for i, line in enumerate(lines, 1):
         for category, pattern in RULES.items():
             if categories is not None and category not in categories:
                 continue
@@ -65,10 +79,27 @@ def inspect_decoded_text(content, key, categories=None):
             if category == "local-home-path":
                 urls = list(re.finditer(r"https?://[^\s\"\x27<>]+", line, re.I))
                 matches = [m for m in matches if not any(u.start() <= m.start() and m.end() <= u.end() for u in urls)]
+            if category == "possible-email":
+                matches = [m for m in matches
+                           if m.group().rsplit(".", 1)[-1].casefold() not in EMAIL_ASSET_SUFFIXES
+                           and not re.fullmatch(r"\d+x", m.group().rsplit("@", 1)[-1].split(".")[0])]
             if not matches:
                 continue
             item = {"category": category, "line": i, "evidence": "[REDACTED]"}
             item["disposition"], item["disposition_reason"] = text_disposition(category, line, matches)
+            if category == "private-key-marker":
+                # A header string in code or docs is not a key.  Only call it
+                # a likely exposure when key material actually follows:
+                # base64 body lines, an END marker, or an escaped body on
+                # the same line (JSON-encoded PEM).
+                following = lines[i:i + 6]
+                body = re.search(r"[A-Za-z0-9+/=]{40,}", line[matches[0].end():])
+                if not (body or any(
+                        re.fullmatch(r"[A-Za-z0-9+/=]{40,}", text.strip())
+                        or "END" in text and "PRIVATE KEY" in text
+                        for text in following)):
+                    item["disposition"] = "known-placeholder"
+                    item["disposition_reason"] = "isolated-marker-no-key-body"
             if category == "possible-secret":
                 item["context"] = credential_context(line)
             if key:

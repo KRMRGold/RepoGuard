@@ -28,6 +28,20 @@ class ActionAdapterTests(unittest.TestCase):
         report["surfaces"]["working_tree"]["status"] = "failed"
         self.assertEqual(classify(report, False), ("failed", 1, False))
 
+    def test_binary_skips_do_not_gate_review_but_other_gaps_do(self):
+        report = {"surfaces": {"file_history": {"status": "partial", "skipped": 1}},
+                  "findings": [], "commit_emails": {"with_non_noreply_address": 0},
+                  "skipped": [{"reason": "binary file", "path": "logo.png"}]}
+        status, count, incomplete = classify(report, False)
+        self.assertEqual((status, count), ("incomplete", 0))
+        self.assertFalse(incomplete)
+        self.assertFalse(failure("review", status, count, incomplete, 0))
+        report["skipped"] = [{"reason": "Git LFS pointer; referenced file was not inspected",
+                              "path": "data.bin"}]
+        status, count, incomplete = classify(report, False)
+        self.assertTrue(incomplete)
+        self.assertTrue(failure("review", status, count, incomplete, 0))
+
     def test_scope(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
