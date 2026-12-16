@@ -11,6 +11,10 @@ Status: research shortlist. Links are references; integration and current versio
 - [GitHub secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning): platform-based detection where enabled; separate from local operation.
 - [detect-secrets](https://github.com/Yelp/detect-secrets): candidate approach to local baseline and secret review.
 
+## Agent-readiness assessment (adjacent research)
+
+[Agent Compatibility](https://github.com/poteto/plugins/tree/main/agent-compatibility) combines a standalone CLI heuristic scanner with reviews of repository startup, validation loops and documentation reliability. Its JSON/Markdown outputs and deterministic-versus-workflow score separation are useful references for optional agent-readiness reporting. Keep such readiness signals separate from RepoGuard's privacy and security findings: a high compatibility score is not security evidence. Evaluate the published CLI's provenance, license, offline behavior and whether it avoids executing inspected repository code before considering reuse. Reviewed documentation 2026-12-16; no integration, dependency or composite score is adopted.
+
 ## Evaluation questions
 
 - Can it run reliably offline, without credentials or network verification?
