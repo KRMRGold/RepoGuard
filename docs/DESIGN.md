@@ -135,7 +135,7 @@ For future development, run the full test suite before and after changes, keep d
 
 ## Planned extension — Agent Security (indirect prompt injection)
 
-**Status: proposed; not implemented.** Add an optional, manually initiated repository inspection category for suspicious instructions that could influence coding agents before they receive repository context.
+**Status: proposed; not implemented. Priority: high.** Add an optional, manually initiated repository inspection category for suspicious instructions that could influence coding agents before they receive repository context. External user feedback on 2026-12-15 reconfirmed this need.
 
 - Reuse the existing scope manager, read-only collectors, finding normalizer and redacted reporting. Start with tracked text and agent instruction/configuration files; extend to selected staged content and reachable history through existing collectors only after verifying coverage.
 - Flag candidate hidden or obfuscated text, suspicious instruction overrides, unexpected requests for privileged actions, and anomalous agent configuration. Distinguish ordinary documentation, legitimate project instructions and security test fixtures from potential threats; findings need human review.
@@ -179,3 +179,27 @@ Prioritize credential exposure, security-relevant findings and clear coverage ra
 
 
 Full inspection now enables Trivy dependency vulnerability and configuration checks, and both Full inspection and Secrets and credentials run historical Gitleaks when history is checked. Historical Gitleaks uses the existing account-audit adapter and scans Git changes across reachable refs; it is separate from staged Gitleaks, so observations can overlap. Trivy 0.77.0 is provisioned on hosted Ubuntu using pinned official release asset digests. It inspects supported current staged dependency manifests/lockfiles and Dockerfile, Kubernetes, CloudFormation and Azure ARM configuration formats from a bounded independent index-blob snapshot. No dependency installation, build, target scripts, external custom policies or Terraform/Helm/Ansible scanning. The offline dependency-resolution flag is enabled and telemetry is disabled; vulnerability database downloads still require network access. Missing package versions, unsupported formats, vendored code, skipped files and absent manifests limit coverage. This is not a comprehensive dependency or configuration audit. Severity totals and separate coverage appear in the aggregate summary; detailed artifacts retain masked normalized findings, never raw Trivy output. The reusable Action offers an explicit `security-checks: 'true'` opt-in for Trivy; local CLI defaults and existing scan modes remain unchanged. The hosted implementation is a candidate pending end-to-end verification.
+
+## High-priority follow-up — Finding quality and pre-commit protection
+
+**Status: planned; not implemented.** Following external user feedback on 2026-12-15, prioritize actionable results and prevention over raw observation counts. Existing Gitleaks integration and the existing agent-security plan remain the foundations.
+
+### Context-aware findings and actionable reports
+
+- Reuse the existing rule/context hints and finding normalizer; add explicit dispositions for likely exposure, needs review, known example or non-secret reference, and intentional public identity. Keep severity, confidence, and scanner coverage separate. Do not label all pattern matches as leaked credentials or PII; do not claim a match is a confirmed exposure without evidence.
+- Recognize clearly synthetic placeholder/test values, reserved example email domains, known non-secret variable/reference syntax (including secret-manager resource references), and expected public service identities. Treat ambiguous cases as review items, not automatically dismissed. Never exempt an entire example file, test directory, infrastructure language, or email domain where genuine sensitive values could also occur.
+- Show likely actionable findings first and separate informational observations and reviewed false positives in local and GitHub Action summaries. Preserve underlying per-detector coverage and observation counts; distinguish repeated observations across staged/current/history from unique issues where reliable correlation is possible.
+- Distinguish unreviewed Gitleaks findings from verified exposures. Improve safe local and opt-in redacted detailed reporting with rule, path/line or commit reference where available, scope, reason, and triage disposition. Keep aggregate public logs free of sensitive paths/raw values and clearly explain where to inspect details and the visibility implications. A missing location or failed detector is a coverage/reporting limitation, not a clean result.
+- Evaluate Gitleaks' [allowlist and baseline mechanisms](https://github.com/gitleaks/gitleaks#creating-a-baseline) and the existing local review state before inventing a suppression system. Prefer narrow, explainable, reviewable exceptions; do not silently discard matches or perform external credential validation.
+
+### Opt-in pre-commit protection
+
+- Reuse [Gitleaks' documented pre-commit integration](https://github.com/gitleaks/gitleaks#pre-commit) and RepoGuard's existing staged-blob inspection/failure-policy logic. Start with a documented, explicitly installed pre-commit configuration; evaluate a RepoGuard-specific hook adapter only if it adds meaningful contextual checks or consistent reporting.
+- Scan pending staged changes without executing target code or modifying files/index. Make blocking policy explicit: likely credential exposures and requested scanner failures must be distinguishable from informational placeholders and ordinary identities. Keep output redacted; do not upload findings. Do not automatically install, overwrite or enable hooks; respect existing hooks and document removal. GitHub Action scans remain a separate layer because local hooks are not guaranteed to run on every commit.
+- Keep the manual scanning default and preserve the existing automation boundary.
+
+### Acceptance criteria
+
+- Reproduce the reported cases in a synthetic disposable repository: example environment configuration, Terraform secret-manager references, token variable names, test-key placeholders, reserved example email addresses, intentional service identities and synthetic secret-shaped values in those same file types. Measure false positives and missed detections separately against labeled fixtures.
+- Verify public/local summaries distinguish actionable, informational and unreviewed findings, reconcile observation counts by detector and scope, preserve coverage, and do not leak raw evidence.
+- Exercise staged-only hook behavior with harmless synthetic matches, benign placeholders, partially staged files, existing hooks, clean commits and missing/failed scanners. Verify explicit installation/removal, redaction, appropriate exit status, no target code execution and no unintended changes to working tree or index. Test Windows and Linux before claiming cross-platform support.
