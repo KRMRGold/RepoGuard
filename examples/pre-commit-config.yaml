@@ -1,0 +1,10 @@
+# Merge this entry into your existing .pre-commit-config.yaml.
+# Install pre-commit and trusted Gitleaks separately, then explicitly enable the hook.
+# The system hook uses Gitleaks from PATH; use version 8.30.1 to match RepoGuard’s current pinned detector.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks-system
+        entry: gitleaks git --pre-commit --redact=100 --staged
+        pass_filenames: false

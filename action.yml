@@ -35,7 +35,7 @@ inputs:
     description: Name for optional report artifact; unique per scan in a run
     default: repoguard-report
   fail-on:
-    description: Policy (never, findings, incomplete, any); scanner failures always fail
+    description: Policy (never, findings, incomplete, any, review); scanner failures always fail
     default: never
 outputs:
   report-path:
@@ -50,6 +50,9 @@ outputs:
   finding-count:
     description: Number of selected scanner and commit-email observations
     value: ${{ steps.scan.outputs.finding-count }}
+  review-count:
+    description: File and detector observations classified likely exposure or needs review (unverified)
+    value: ${{ steps.scan.outputs.review-count }}
 runs:
   using: composite
   steps:

@@ -2,6 +2,7 @@
 
 import getpass
 from collections import Counter
+from .finding_quality import email_disposition
 import re
 import warnings
 
@@ -45,6 +46,7 @@ def commit_email_report(raw, pattern=None, on_email=None):
     if len(fields) % 3:
         raise ValueError("Git returned incomplete commit email fields.")
     commits_with_other = 0
+    example_only = service_only = other_identity = 0
     matches = []
     for offset in range(0, len(fields), 3):
         oid, author, committer = fields[offset:offset + 3]
@@ -57,6 +59,14 @@ def commit_email_report(raw, pattern=None, on_email=None):
         if any(address and not address.casefold().endswith("@users.noreply.github.com")
                for _, address in addresses):
             commits_with_other += 1
+            kinds = {email_disposition(address)[0] for _, address in addresses
+                     if address and not address.casefold().endswith("@users.noreply.github.com")}
+            if kinds == {"known-placeholder"}:
+                example_only += 1
+            elif kinds <= {"known-placeholder", "informational"}:
+                service_only += 1
+            else:
+                other_identity += 1
         if pattern:
             roles = [role for role, address in addresses if pattern.fullmatch(address)]
             if roles:
@@ -64,7 +74,8 @@ def commit_email_report(raw, pattern=None, on_email=None):
                     raise ValueError("Git returned an invalid commit identifier.")
                 matches.append({"commit": oid.decode("ascii"), "roles": roles})
     return {"checked": len(fields) // 3, "with_non_noreply_address": commits_with_other,
-            "matches": matches}
+            "matches": matches, "example_only_commits": example_only,
+            "service_identity_commits": service_only, "other_identity_commits": other_identity}
 
 
 class AddressInventory:

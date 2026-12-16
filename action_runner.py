@@ -10,7 +10,9 @@ import tempfile
 ACTION_ROOT = Path(__file__).resolve().parent
 # -I omits the script directory; import only from the trusted Action checkout.
 sys.path.insert(0, str(ACTION_ROOT))
+from repoguard.finding_quality import LABELS, annotate_report, disposition, disposition_counts
 from security_checks import add_history_gitleaks, add_trivy
+from repoguard.report_triage import build_finding_groups
 
 
 def boolean(value):
@@ -83,20 +85,30 @@ CATEGORY_ORDER = tuple(CATEGORY_LABELS)
 def job_summary(report, status, count, shallow):
     # Do not insert paths, evidence, repository-controlled strings or raw error text.
     groups = Counter()
+    triage = disposition_counts(report["findings"])
+    breakdown = Counter()
     for item in report["findings"]:
         name = item.get("category", "")
         label = name if name in CATEGORY_LABELS else (
             "embedded metadata" if name.startswith("embedded-") else "Other observation")
         groups[label] += 1
+        breakdown[label, disposition(item)] += 1
     lines = ["## RepoGuard", "", f"**Status:** {status} | **Observations:** {count}", "",
              "Potential observations, not confirmed exposures. No matches does not establish safety.", "",
-             "| Finding category | Count |", "| --- | ---: |"]
-    lines.extend(f"| {CATEGORY_LABELS[label]} | {groups[label]} |" for label in CATEGORY_ORDER if label in groups)
+             "### Finding triage (file and detector observations)", "",
+             "| Review disposition | Count |", "| --- | ---: |",
+             *(f"| {LABELS[name]} | {value} |" for name, value in triage.items()), "",
+             "Raw category totals include all recognized examples and references; current/history/detector observations may overlap.", "",
+             "| Finding category | Count | Likely exposure | Needs review | Example / reference | Informational |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    lines.extend(f"| {CATEGORY_LABELS[label]} | {groups[label]} | " + " | ".join(str(breakdown[label, name]) for name in LABELS) + " |" for label in CATEGORY_ORDER if label in groups)
     if not groups:
-        lines.append("| No reported text or detector matches | 0 |")
+        lines.append("| No reported text or detector matches | 0 | 0 | 0 | 0 | 0 |")
     identity = report["commit_emails"]["with_non_noreply_address"]
     if report["surfaces"].get("commit_emails", {}).get("status") != "outside-scope":
         lines.extend(["", f"Git identity metadata (informational): {identity} commits with non-noreply addresses. Public attribution may be intentional; this is not a credential finding."])
+        info = report["commit_emails"]
+        if "example_only_commits" in info:
+            lines.append(f"Reserved example identities: {int(info['example_only_commits'])}; recognized service identities: {int(info['service_identity_commits'])}; other identities: {int(info['other_identity_commits'])}.")
     if groups["gitleaks-secret"] or groups["historical-gitleaks-secret"] or groups["private-key-marker"]:
         lines.extend(["", "Review credential matches first. Revoke or rotate confirmed exposed credentials before cleanup."])
     for category, label in (("dependency-vulnerability", "Dependency severity"), ("configuration-finding", "Configuration severity")):
@@ -130,7 +142,8 @@ def job_summary(report, status, count, shallow):
         lines.extend(["", "### Detector diagnostics", *diagnostics])
     if shallow:
         lines.extend(["", "Requested history is shallow; use a full checkout for broader coverage."])
-    lines.extend(["", "Detailed report download is optional; masked reports may still be public.",
+    lines.extend(["", "Review locations, detector rule IDs and historical commit references in the optional redacted report; the public log contains aggregate counts only.",
+                  "Detailed report download is optional; masked reports may still be public.",
                   "The report can still contain sensitive filenames and identifiers."])
     return "\n".join(lines) + "\n"
 
@@ -158,10 +171,10 @@ def classify(report, shallow):
     return status, count, incomplete
 
 
-def failure(policy, status, count, incomplete):
-    if policy not in ("never", "findings", "incomplete", "any"):
+def failure(policy, status, count, incomplete, review_count=0):
+    if policy not in ("never", "findings", "incomplete", "any", "review"):
         raise ValueError("Invalid failure policy")
-    return status == "failed" or (count > 0 and policy in ("findings", "any")) or (incomplete and policy in ("incomplete", "any"))
+    return status == "failed" or (policy == "review" and (review_count > 0 or incomplete)) or (count > 0 and policy in ("findings", "any")) or (incomplete and policy in ("incomplete", "any"))
 
 
 def main():
@@ -215,12 +228,15 @@ def main():
             add_history_gitleaks(report, root)
         if trivy:
             add_trivy(report, root)
+        annotate_report(report)
+        report["groups"] = build_finding_groups(report["findings"])
         status, count, incomplete = classify(report, shallow)
+        review_count = report["dispositions"]["likely-exposure"] + report["dispositions"]["needs-review"]
         if result.returncode == 2:
             status = "failed"
         report["action"] = {"status": status, "shallow_history": shallow,
                             "history_requested": history, "commit_emails_requested": history or emails,
-                            "finding_count": count, "text_categories": list(selected),
+                            "finding_count": count, "review_count": review_count, "text_categories": list(selected),
                             "gitleaks_requested": gitleaks, "exiftool_requested": exiftool,
                             "historical_gitleaks_requested": history and gitleaks, "trivy_requested": trivy}
         # Private temporary report, no raw report content in workflow logs.
@@ -232,7 +248,7 @@ def main():
         if "\n" in report_path or "\r" in report_path:
             raise ValueError("Unsafe output path")
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-            output.write(f"report-path={report_path}\nstatus={status}\nfinding-count={count}\n")
+            output.write(f"report-path={report_path}\nstatus={status}\nfinding-count={count}\nreview-count={review_count}\n")
         if summary:
             aggregate = job_summary(report, status, count, shallow)
             if os.environ.get("GITHUB_STEP_SUMMARY"):
@@ -243,7 +259,7 @@ def main():
         print(f"RepoGuard: {status}; {count} observations. Report retained locally on runner.")
         if shallow:
             print("Requested history is shallow; use a full checkout for broader coverage.")
-        return int(failure(policy, status, count, incomplete))
+        return int(failure(policy, status, count, incomplete, review_count))
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         print("RepoGuard Action failed; check inputs, Python, checkout and scan coverage.")
         return 2

@@ -182,7 +182,7 @@ Full inspection now enables Trivy dependency vulnerability and configuration che
 
 ## High-priority follow-up — Finding quality and pre-commit protection
 
-**Status: planned; not implemented.** Following external user feedback on 2026-12-15, prioritize actionable results and prevention over raw observation counts. Existing Gitleaks integration and the existing agent-security plan remain the foundations.
+**Status: 0.10.0 candidate; basic triage, Action reporting and opt-in upstream hook example implemented.** Following external user feedback on 2026-12-15, prioritize actionable results and prevention over raw observation counts. Existing Gitleaks integration and the existing agent-security plan remain the foundations. The reporter retains raw observations and adds conservative dispositions and a separate review count. Broader reviewed-exception persistence and native hook runtime verification remain follow-ups; agent-security scanning remains planned.
 
 ### Context-aware findings and actionable reports
 

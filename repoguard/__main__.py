@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import urlsplit
 
+from .finding_quality import annotate_report, text_disposition, LABELS
 from .cleanup import cleanup_plan, print_cleanup_plan
 from .email_history import preview_history
 from .email_review import AddressInventory, commit_email_report, email_pattern, exact_email_findings, read_email, replace_email_lines
@@ -67,6 +68,7 @@ def inspect_decoded_text(content, key, categories=None):
             if not matches:
                 continue
             item = {"category": category, "line": i, "evidence": "[REDACTED]"}
+            item["disposition"], item["disposition_reason"] = text_disposition(category, line, matches)
             if category == "possible-secret":
                 item["context"] = credential_context(line)
             if key:
@@ -468,6 +470,14 @@ def scan_gitleaks(root, staged_directory=False):
             findings = [{"category": "gitleaks-secret", "path": str(x["File"]) if staged_directory else safe_path(str(x["File"])),
                          "line": int(x["StartLine"]), "evidence": "[REDACTED]"}
                         for x in records]
+            for finding, record in zip(findings, records):
+                rule = record.get("RuleID", "")
+                if isinstance(rule, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", rule):
+                    finding["rule_id"] = rule
+                commit = record.get("Commit", "")
+                if not staged_directory and isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
+                    finding["commit"] = commit
+                finding["disposition"] = "likely-exposure"
             if process.returncode == 10 and not findings:
                 raise ValueError("Missing findings")
             return {"status": "complete", "findings": findings}
@@ -1267,6 +1277,8 @@ def print_scan_report(report, *, limit=20, details=False, expand=()):
             detail = f"{area['checked']} commits checked | {area['findings']} {match_label}"
         suffix = f" | {area['reason']}" if area["reason"] else ""
         print(f"{labels[name]} | {status} | {detail}{suffix}")
+    if "dispositions" in report:
+        print("Finding triage (not confirmed exposures) | " + " | ".join(f"{LABELS[name]}: {count}" for name, count in report["dispositions"].items()))
     print("Text rules | " + ", ".join(report["rules"]))
     if "groups" in report:
         print_grouped_findings(report, limit, details=details, expand=expand)
@@ -1919,6 +1931,7 @@ def main():
         if args.exiftool and not exiftool:
             report["surfaces"]["embedded_metadata"] = coverage_status(True, 0, 0, 0, "ExifTool unavailable")
         add_staged_gitleaks(report, args.repository, args.gitleaks is True)
+        annotate_report(report)
         report["groups"] = build_finding_groups(report["findings"])
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         reason = git_problem(error)

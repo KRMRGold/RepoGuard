@@ -42,3 +42,7 @@ Reviewed 2026-12-15: [GitHub security features](https://docs.github.com/en/code-
 ## Historical credentials and static dependency/configuration checks
 
 Reviewed Gitleaks' existing Git-history adapter and [Trivy filesystem CLI](https://www.trivy.dev/docs/latest/guide/references/configuration/cli/trivy_filesystem/), [repository coverage](https://trivy.dev/docs/latest/guide/target/repository/), [Terraform remote-module caveat](https://trivy.dev/docs/latest/guide/coverage/iac/terraform/) and [v0.77.0 release](https://github.com/aquasecurity/trivy/releases/tag/v0.77.0). Chose one additional scanner for both dependency vulnerabilities and supported configuration checks. Terraform module downloads cannot be disabled via the CLI, so restrict the misconfiguration scanner list to Dockerfile, Kubernetes, CloudFormation and Azure ARM in the first hosted candidate. Pinned Trivy asset digests verified against GitHub's release API. Scope and parser limitations remain explicit.
+
+## Pre-commit prevention and finding triage
+
+Reviewed the pinned [Gitleaks v8.30.1 hook definitions](https://github.com/gitleaks/gitleaks/blob/v8.30.1/.pre-commit-hooks.yaml), including the system hook's staged scanning behavior, and [Gitleaks baseline documentation](https://github.com/gitleaks/gitleaks#creating-a-baseline). Reuse the upstream hook rather than duplicate secret detection or install hooks silently. RepoGuard's context classification is a separate reporting layer; no automatic blanket allowlist or credential verification is introduced.

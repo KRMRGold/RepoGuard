@@ -3,6 +3,7 @@
 from collections import Counter
 import hashlib
 import json
+from .finding_quality import disposition, PRIORITY, LABELS
 
 
 CONTEXT_HINTS = {
@@ -33,20 +34,21 @@ def build_finding_groups(findings):
     buckets = {}
     for index, item in enumerate(findings):
         hints = finding_hints(item)
-        key = (item["path"], item["category"], tuple(hints))
+        kind = disposition(item)
+        key = (item["path"], item["category"], tuple(hints), kind)
         if key not in buckets:
             digest = hashlib.sha256(json.dumps(key, ensure_ascii=True).encode("ascii")).hexdigest()
             buckets[key] = {"id": "g-" + digest[:12], "path": item["path"], "category": item["category"],
-                            "hints": hints, "counts": {"current": 0, "history": 0, "staged": 0},
+                            "hints": hints, "disposition": kind, "counts": {"current": 0, "history": 0, "staged": 0},
                             "finding_indexes": []}
         group = buckets[key]
-        scope = {"history": "history", "index": "staged"}.get(item["origin"], "current")
+        scope = {"history": "history", "index": "staged", "staged": "staged"}.get(item["origin"], "current")
         group["counts"][scope] += 1
         group["counts"]["history"] += len(item.get("historical_blobs", ()))
         group["finding_indexes"].append(index)
 
     return sorted(buckets.values(), key=lambda group: (
-        group["category"] != "gitleaks-secret", bool(group["hints"]),
+        PRIORITY[group["disposition"]], group["category"] != "gitleaks-secret", bool(group["hints"]),
         not group["counts"]["current"], -sum(group["counts"].values()), group["path"], group["category"], group["id"],
     ))
 
@@ -59,7 +61,7 @@ def print_finding_line(item, *, show_history=False):
         hints.append(f"exact occurrences: {item['match_count']}")
     suffix = " | " + ", ".join(hints) if hints else ""
     location = f"{item['path']}:{item['line']}" if item["line"] else item["path"]
-    print(f"{location} | {item['origin']} | {item['category']}{suffix}")
+    print(f"{location} | {item['origin']} | {item['category']}{suffix} | {LABELS[disposition(item)]}")
     if show_history:
         for oid in item.get("historical_blobs", ()):
             print(f"  Same flagged line in historical blob {oid}")
@@ -85,7 +87,7 @@ def print_grouped_findings(report, limit, *, details=False, expand=()):
         example = f"{group['path']}:{first['line']}" if first["line"] else group["path"]
         counts_text = " | ".join(f"{name}: {count}" for name, count in group["counts"].items() if count)
         hints = " | " + ", ".join(group["hints"]) if group["hints"] else ""
-        print(f"{group['id']} | {example} | {group['category']} | {counts_text}{hints}")
+        print(f"{group['id']} | {example} | {group['category']} | {LABELS[group["disposition"]]} | {counts_text}{hints}")
         if details or selected:
             for index in group["finding_indexes"]:
                 print_finding_line(report["findings"][index], show_history=True)

@@ -3,6 +3,9 @@
 
 def classify_group(group):
     category, counts, hints = group["category"], group["counts"], group["hints"]
+    if group.get("disposition") in {"known-placeholder", "informational"} and category != "possible-email" and "test or fixture path" not in hints:
+        return ("later", "review-recognized-example", "Recognized example or non-secret reference.",
+                "No removal is suggested unless local review identifies an unintended disclosure.")
     if category == "gitleaks-secret":
         return ("first", "inspect-credential", "Gitleaks matched eligible staged content.",
                 "Inspect locally. If the credential is real, revoke or rotate it, then remove the tracked value and verify the index.")
