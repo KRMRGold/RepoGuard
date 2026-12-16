@@ -85,12 +85,12 @@ From a caller workflow on GitHub-hosted Ubuntu, check out the target with Git fi
 ```yaml
 - name: RepoGuard
   id: repoguard
-  uses: KRMRGold/RepoGuard@main
+  uses: KRMRGold/RepoGuard@v0.11.0
 ```
 
 For full reachable history, use a full checkout and add `history: 'true'` under `with`.
 
-Use a reviewed full commit SHA instead of the moving `main` ref in production. For history inspection use checkout with `fetch-depth: 0`; the Action reports shallow history as incomplete. Use minimal caller permissions (`contents: read`), avoid passing secrets, and do not use privileged triggers to inspect untrusted checkout content.
+Pin to a release tag or reviewed full commit SHA instead of the moving `main` ref in production. For history inspection use checkout with `fetch-depth: 0`; the Action reports shallow history as incomplete. Use minimal caller permissions (`contents: read`), avoid passing secrets, and do not use privileged triggers to inspect untrusted checkout content.
 
 | Input | Default | Purpose |
 | --- | --- | --- |
@@ -188,4 +188,4 @@ Create an empty destination first. The destination can be a plain HTTPS Git URL 
 
 ## License
 
-Not yet selected. No license is granted by default; choose a license before inviting reuse or contributions.
+MIT. See [LICENSE](LICENSE).
