@@ -204,10 +204,12 @@ Full inspection now enables Trivy dependency vulnerability and configuration che
 - Verify public/local summaries distinguish actionable, informational and unreviewed findings, reconcile observation counts by detector and scope, preserve coverage, and do not leak raw evidence.
 - Exercise staged-only hook behavior with harmless synthetic matches, benign placeholders, partially staged files, existing hooks, clean commits and missing/failed scanners. Verify explicit installation/removal, redaction, appropriate exit status, no target code execution and no unintended changes to working tree or index. Test Windows and Linux before claiming cross-platform support.
 
-## License and attribution audit (proposed)
+## License and attribution audit (local candidate 0.12.0)
 
-Add an opt-in read-only license audit using [ScanCode Toolkit](https://github.com/aboutcode-org/scancode-toolkit) for file-level license and copyright evidence. Evaluate [OSS Review Toolkit](https://github.com/oss-review-toolkit/ort) for deeper dependency analysis and [REUSE](https://reuse.software/) for declaration checks; use [SPDX](https://spdx.org/licenses/) identifiers. Do not implement a competing license detector.
+The local `licenses` command implements an opt-in read-only license evidence audit using [ScanCode Toolkit](https://github.com/aboutcode-org/scancode-toolkit) for file-level license and copyright evidence. Evaluate [OSS Review Toolkit](https://github.com/oss-review-toolkit/ort) for deeper dependency analysis and [REUSE](https://reuse.software/) for declaration checks; use [SPDX](https://spdx.org/licenses/) identifiers. Do not implement a competing license detector.
 
 Inspect committed or staged snapshots without executing target code. Inventory dependencies, vendored source, assets, model files and notices; distinguish declared from detected licenses, missing evidence and unsupported formats. Record scanner version, scope, exclusions and failures. Classify obligations against explicitly selected distribution/use policies; unknown evidence requires review, not a pass. Suggest notice and README corrections without automatically changing licenses or publishing sensitive evidence.
 
 Acceptance: test synthetic permissive, copyleft, dual-licensed, missing-license and conflicting-notice fixtures; verify evidence locations, deterministic summaries, scanner failure handling and no target execution. Keep license findings separate from security severity. Validate Windows and hosted Linux before claiming support. No legal compliance guarantee.
+
+Implemented: opt-in local staged regular blob snapshot, ScanCode 33.0.0 adapter, normalized evidence and explicit partial/failed status. Dependency graph resolution, legal policy classification, release artifact checks, hosted Action integration and Windows validation remain future work.

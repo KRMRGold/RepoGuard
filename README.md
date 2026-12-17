@@ -132,6 +132,19 @@ Reports distinguish likely exposure (unverified), needs review, recognized examp
 
 For prevention, merge the supplied [pre-commit example](examples/pre-commit-config.yaml) into a repository's existing `.pre-commit-config.yaml`. It reuses the official Gitleaks system hook (pinned to v8.30.1); install trusted Gitleaks and [pre-commit](https://pre-commit.com/) separately. Run `pre-commit install` from that repository only when you choose to enable it. Preserve existing hooks; `pre-commit uninstall` removes the pre-commit-installed hook. The hook checks staged changes and can stop a commit; Gitleaks' own findings and configuration apply independently of RepoGuard's triage. RepoGuard never installs hooks automatically. Keep CI scanning as a separate layer; local hooks are not guaranteed to run on every commit.
 
+### Audit license evidence (candidate 0.12.0)
+
+Install [ScanCode Toolkit](https://github.com/aboutcode-org/scancode-toolkit) separately in a trusted environment (tested locally with version 33.0.0), make `scancode` available on PATH, and run:
+
+```bash
+python -m repoguard licenses ../my-repo
+python -m repoguard licenses ../my-repo --json
+```
+
+This opt-in local command inspects a bounded independent snapshot of staged regular Git blobs. It does not execute target code, install target dependencies, change the checkout, or upload findings. It includes file license expressions, license match locations, copyright observation counts and package declarations when ScanCode reports them. Symlinks, submodules, LFS pointers, unsupported paths, oversized files, and scanner errors are coverage gaps; archives are not unpacked or dependency graphs resolved. Limits: 4 MiB per file, 64 MiB total, 5,000 files; 600-second scan timeout. The JSON report contains masked paths and no raw copyright statements or scanner diagnostics. Treat it as local review evidence.
+
+Exit 0 = completed bounded scan; 1 = partial or empty scope; 2 = missing/failed scanner. Completion is not a legal compliance verdict. Compare findings to the actual distribution, upstream notices and use policy before release; review unlicensed assets and missing evidence independently. Existing security commands and GitHub Action inputs are unchanged. Windows and hosted execution remain unverified.
+
 ### Clean a checkout with Codex
 
 Open the RepoGuard checkout in Codex and ask `$repoguard-cleanup` to scan a specific local checkout and propose fixes before sharing it on GitHub. The [repo-local skill](.agents/skills/repoguard-cleanup/SKILL.md) runs the same local CLI, uses the findings to propose targeted changes, and verifies approved edits with another scan.

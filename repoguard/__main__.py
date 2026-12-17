@@ -1697,7 +1697,7 @@ def review_addresses(root, *, history=False, limit=20):
 def main():
     parser = argparse.ArgumentParser(description="Manual local privacy inspection prototype")
     email_commands = ("find-email", "edit-email", "review-email", "mark-email", "unmark-email", "preview-email-history")
-    parser.add_argument("command", choices=["scan", "plan-cleanup", "review-addresses", *email_commands, "audit-account", "preflight", "prepare", "verify", "review-publication", "revalidate", "publish"])
+    parser.add_argument("command", choices=["scan", "licenses", "plan-cleanup", "review-addresses", *email_commands, "audit-account", "preflight", "prepare", "verify", "review-publication", "revalidate", "publish"])
     parser.add_argument("repository")
     parser.add_argument("--json", action="store_true", help="Print structured JSON")
     parser.add_argument("--history", action="store_true", help="Include reachable file history and commit emails")
@@ -1816,6 +1816,16 @@ def main():
         return 1 if result["report"]["findings"] or result["report"]["skipped"] else 0
     if args.snapshot or args.output:
         parser.error("Snapshot options require prepare")
+    if args.command == "licenses":
+        if args.history or args.gitleaks is not None or args.exiftool:
+            parser.error("licenses scans the staged snapshot with ScanCode only")
+        from repoguard.license_audit import audit_licenses, print_license_report
+        report = audit_licenses(args.repository)
+        if args.json:
+            print(json.dumps(report, indent=2))
+        else:
+            print_license_report(report)
+        return 2 if report["status"] == "failed" else 1 if report["status"] != "complete" else 0
     if args.command == "verify":
         try:
             report = verify_staged(args.repository, args.gitleaks is not False)

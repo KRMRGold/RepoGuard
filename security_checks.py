@@ -60,7 +60,7 @@ def candidate(path):
             name.endswith((".dockerfile", ".yaml", ".yml", ".json", ".csproj", ".fsproj")))
 
 
-def stage_index(root, dest):
+def stage_index(root, dest, *, all_regular=False):
     """Export bounded regular index blobs without filters, symlinks or checkout scripts."""
     raw = git(root, "ls-files", "--stage", "-z", output_limit=8 * 1024 * 1024)
     count = total = skipped = 0
@@ -76,10 +76,12 @@ def stage_index(root, dest):
             skipped += 1
             continue
         path = PurePosixPath(label)
-        if not candidate(path):
+        if not all_regular and not candidate(path):
             continue
         if (path.is_absolute() or "\\" in label or any(
-                part in {"", ".", ".."} or part.lower() == ".git"
+                part in {"", ".", ".."} or part.lower() == ".git" or
+                (all_regular and (":" in part or part.endswith((" ", ".")) or
+                                  re.fullmatch(r"(?i)(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?", part)))
                 for part in label.split("/")) or
                 mode not in {b"100644", b"100755"} or stage != b"0" or
                 not re.fullmatch(rb"[0-9a-f]{40}|[0-9a-f]{64}", oid) or
@@ -93,10 +95,11 @@ def stage_index(root, dest):
                 skipped += 1
                 continue
             data = git(root, "cat-file", "blob", oid.decode("ascii"), output_limit=MAX_FILE)
-            if b"\0" in data or data.startswith(b"version https://git-lfs.github.com/spec/v1"):
+            if data.startswith(b"version https://git-lfs.github.com/spec/v1") or (not all_regular and b"\0" in data):
                 skipped += 1
                 continue
-            data.decode("utf-8")
+            if not all_regular:
+                data.decode("utf-8")
             output = dest.joinpath(*path.parts)
             output.parent.mkdir(parents=True, exist_ok=True)
             with output.open("xb") as file:
