@@ -218,4 +218,4 @@ Create an empty destination first. The destination can be a plain HTTPS Git URL 
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). External scanners retain their own licenses: Gitleaks (MIT), ExifTool (Perl Artistic License or GPL), Trivy (Apache-2.0), and ScanCode Toolkit (Apache-2.0 overall, with additional component and data licenses). See [Third-party notices](THIRD_PARTY_NOTICES.md) for attribution and redistribution requirements.
