@@ -70,7 +70,7 @@ A user can identify likely accidental exposures, understand scan coverage and th
 
 ## Current implementation and continuation
 
-The README is the canonical command reference. The implementation resides in repoguard/__main__.py; tests are in tests/. Current features include tracked and reachable-history scanning, public GitHub account audits, commit identity inspection, local review state, Gitleaks and ExifTool integration, identity preflight, independent snapshot preparation, staged verification, resumable publication review and manifest revalidation.
+The [usage reference](USAGE.md) is the canonical command reference. The implementation resides in repoguard/__main__.py; tests are in tests/. Current features include tracked and reachable-history scanning, public GitHub account audits, commit identity inspection, local review state, Gitleaks and ExifTool integration, identity preflight, independent snapshot preparation, staged verification, resumable publication review and manifest revalidation.
 
 The first guided `publish` command reuses staged verification and Git transport. Its supported case is an independent snapshot and an empty HTTPS or local bare destination. It checks a locally authenticated review, previews the effective identity and destination, and requires confirmation before contacting the destination. It builds a root commit from the reviewed index in temporary storage and uses a creation lease on `refs/heads/main`. The command verifies the destination after the push and leaves the source and candidate checkout unchanged.
 

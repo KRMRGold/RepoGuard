@@ -1,6 +1,6 @@
 # Prototype implementation status
 
-The [README](../README.md) is the canonical command reference; [Design](DESIGN.md) contains the development roadmap and [Verification](VERIFICATION.md) records test evidence.
+The [usage reference](USAGE.md) is the canonical command reference; [Design](DESIGN.md) contains the development roadmap and [Verification](VERIFICATION.md) records test evidence.
 
 The original 0.1.0 text-only scanner has evolved into a local privacy inspection and publication-preparation CLI. The current implementation supports history, account audits, commit identities, external scanners, local review state, snapshot preparation, staged verification and review revalidation.
 
