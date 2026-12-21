@@ -150,6 +150,14 @@ Short-term context-integrity scope (proposed, not implemented):
 
 See [Threat Model](THREAT-MODEL.md) and [Verification Plan](VERIFICATION.md) for the corresponding safety requirements.
 
+## Planned extension — Repository preservation audit
+
+**Status: proposed; read-only.** Separate deletion/history-loss exposure from code and credential findings. For explicitly selected repositories, inspect available GitHub rulesets and their enforcement, target coverage of the default branch, force-push/deletion restrictions and bypass roles/apps. Where authorized evidence permits, report administrative or deletion permissions separately from ordinary contents-write access. If private settings or credential scopes cannot be retrieved, mark unknown rather than assuming protection or requesting broader access. Never change rulesets, grants, visibility, remotes or refs automatically.
+
+Report missing/disabled protection, unexpected bypass and unknown independent-backup status with evidence, not a composite claim of safety. Recommend active branch restrictions without forcing a PR workflow, least-privilege agent credentials and dated independent backups. Org-owned repositories can restrict member deletion; owner-level control and provider failure still require backups. F-2 may produce local backup verification records; consume only explicit redacted evidence, not private backup contents. Test with mock public/private permission responses, missing and inactive rulesets, mismatched target, bypass and API failures. No real destructive test.
+
+Prior art: [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets), [repository deletion permissions](https://docs.github.com/en/rest/repos/repos#delete-a-repository), [backing up repositories](https://docs.github.com/en/repositories/archiving-a-github-repository/backing-up-a-repository).
+
 ## Planned extension — Identity, pipeline and agent workflow metadata
 
 **Status: exploratory; not implemented.** Extend repository privacy and security inspection to metadata associated with users, automated pipelines, and AI-agent workflows. Inventory identity and provenance information (author/committer and account references, local paths, machine identifiers), CI/CD workflow configuration and artifact/log references, and agent manifests, instruction files, tool configuration, and workflow state where present within the authorized scope. Identify unintended disclosure, sensitive configuration, and trust-boundary concerns; distinguish intentional public attribution and legitimate configuration from findings requiring review.
