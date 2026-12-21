@@ -143,6 +143,11 @@ For future development, run the full test suite before and after changes, keep d
 - Report category, rule, location, scope, confidence, severity rationale and coverage gaps. Keep raw suspicious instructions out of agent-facing reports; use inert, redacted descriptions and separately authorized local review.
 - Intended use: inspect a repository or instruction package before exposing it to an agent. A clean scan is not proof of safety; agent-side least privilege, trust boundaries and explicit action approval remain necessary.
 
+Short-term context-integrity scope (proposed, not implemented):
+- Compare agent instruction/configuration changes against an explicitly reviewed Git revision or digest manifest. Identify changed/new/missing files and unexpected authority or permission changes as review candidates; never assume a modification is malicious.
+- Flag suspicious provenance or conflicting instructions in tracked context sources as potential context poisoning, not training-data poisoning. Inventory supported model artifacts, adapters, tokenizer/config files and expected digests without loading or applying them; report unsupported formats.
+- Use MetaModules as a representative legitimate instruction repository and disposable synthetic variants for positive/negative cases. Treat intentional examples and dense instructions as normal content, not automatic threats. Reuse existing redacted reporting and compare findings with human-reviewed expectations. Behavioral drift belongs to separate authorized model evaluation; static scanning cannot establish it.
+
 See [Threat Model](THREAT-MODEL.md) and [Verification Plan](VERIFICATION.md) for the corresponding safety requirements.
 
 ## Planned extension — Identity, pipeline and agent workflow metadata

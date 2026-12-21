@@ -68,6 +68,8 @@ No security clearance or cross-platform certification is claimed.
 - Assert no network calls, model requests, target execution, file/index/ref changes or automatic remediation occur during local inspection.
 - Verify that an absent finding is reported as limited to the completed scope, not as evidence that an agent can safely trust the repository.
 
+Additional planned context-integrity cases: a legitimate MetaModules instruction snapshot, a disposable fixture with a changed reviewed instruction revision, missing or altered provenance metadata, and dummy model artifacts with expected versus mismatched digests. Check that results are correctly scoped and redacted, legitimate updates are not declared attacks, and no model or target content is executed. Model behavior trials remain separate.
+
 These are planned acceptance checks, not executed test results.
 
 ## GitHub Action verification — 0.8.0
@@ -114,3 +116,9 @@ Baseline `010efda`, Linux Python 3.12.16, Git 2.56.1. Baseline unittest suite: 7
 Live ScanCode Toolkit 33.0.0 (installed separately from PyPI in a disposable environment): synthetic staged five-file fixture successfully reported MIT, GPL-3.0-only, MIT OR Apache-2.0, package-declared MIT, and an unknown file. Zero staged skips/unreported files; no compliance verdict. Windows, hosted Action integration, complete dependency resolution and release artifact verification: NOT RUN.
 
 Real-source scan: Chess-The-Infinity commit `b96a6937af1c7b5b61e14b9bfa8dbee899ce1dd0`; copied all 23 regular files through the GitHub integration, verified each Git object SHA, staged in an isolated disposable index, and ran the 0.12.0 adapter with ScanCode 33.0.0. Completed: 23 staged, zero skipped, zero unreported. Outputs included project MIT, vendor BSD/Apache evidence and unresolved informal Lozza license; exact upstream npm release artifacts and license copies were verified separately in the project's notices. No target code was executed and no legal verdict was inferred.
+
+## Context-integrity planning — MetaModules current-snapshot smoke check
+
+RepoGuard source baseline `3a1f11a25a0765737625c9086620d4e18135c1f3` (documentation-only extension; scanner unchanged). Inspected the exact current-file snapshot of [MetaModules `2dd8f6a060cb`](https://github.com/KRMRGold/MetaModules/commit/2dd8f6a060cbdf002dffb02a09ded13b85ada322) in a disposable local Git index with the existing `python -m repoguard scan <snapshot> --json --no-gitleaks` command. No live repository refs or project files were modified by the scan. Built-in working-tree scan: 82 checked, 1 possible-email observation (unreviewed), 0 skipped, exit 1 (observations present); generated paths: no matches. History, commit identities, Gitleaks, ExifTool and other external checks were outside scope. No raw finding details published.
+
+Local RepoGuard unit tests: 78 run, 76 passed, 2 skipped. This verifies the existing scanner can inspect the instruction repository, not that it can detect poisoned context or model artifacts. Those detectors and the new synthetic acceptance fixtures are planned; behavioral trials were not run. No new dependency or model service used.
