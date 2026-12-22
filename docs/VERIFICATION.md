@@ -70,6 +70,8 @@ No security clearance or cross-platform certification is claimed.
 
 Additional planned context-integrity cases: a legitimate MetaModules instruction snapshot, a disposable fixture with a changed reviewed instruction revision, missing or altered provenance metadata, and dummy model artifacts with expected versus mismatched digests. Check that results are correctly scoped and redacted, legitimate updates are not declared attacks, and no model or target content is executed. Model behavior trials remain separate.
 
+For proposed evidence-linked relationships, use disposable synthetic fixtures with corroborated and unsupported observations, a benign placeholder, conflicting classifications, missing coverage and changed source revision. Assert links retain the correct evidence and scope, inferred relationships cannot become confirmed merely by co-occurrence, severity and confidence remain distinct, and redacted exported output contains no sensitive values or raw instructions. Verify the existing read-only, offline and non-execution invariants.
+
 These are planned acceptance checks, not executed test results.
 
 ## GitHub Action verification — 0.8.0

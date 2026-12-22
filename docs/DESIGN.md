@@ -150,6 +150,10 @@ Short-term context-integrity scope (proposed, not implemented):
 
 See [Threat Model](THREAT-MODEL.md) and [Verification Plan](VERIFICATION.md) for the corresponding safety requirements.
 
+### Evidence-linked risk relationships (research; not implemented)
+
+Explore an optional read-only relationship view built over normalized findings, rather than a new autonomous security scanner. Link review observations to immutable source revision/blob, redacted location, scanner/rule/version, checked scope, classification and coverage. A relationship between a finding, affected resource and relevant permission or trust boundary is a hypothesis unless supported by recorded evidence; distinguish observed relationships, inferred possibilities, confirmed findings and unknown/not checked separately. Preserve evidence references and contradictions, never infer exploitable impact or an active credential from co-occurrence. Display severity and confidence separately and keep the raw findings inspectable through the existing redacted review. No target execution, network verification, model invocation, secret disclosure or automatic remediation in local inspection. See [Prior Art](PRIOR-ART.md) and [Verification](VERIFICATION.md#planned-agent-security-acceptance-tests).
+
 ## Planned extension — Repository preservation audit
 
 **Status: proposed; read-only.** Separate deletion/history-loss exposure from code and credential findings. For explicitly selected repositories, inspect available GitHub rulesets and their enforcement, target coverage of the default branch, force-push/deletion restrictions and bypass roles/apps. Where authorized evidence permits, report administrative or deletion permissions separately from ordinary contents-write access. If private settings or credential scopes cannot be retrieved, mark unknown rather than assuming protection or requesting broader access. Never change rulesets, grants, visibility, remotes or refs automatically.
