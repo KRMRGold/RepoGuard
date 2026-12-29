@@ -6,15 +6,9 @@ RepoGuard is a read-only repository privacy and security scanner. It checks trac
 
 ## Quick start
 
-### Scan a public GitHub repository
-
-Open [Actions → Scan public repository](https://github.com/KRMRGold/RepoGuard/actions/workflows/scan-public-repository.yml), select **Run workflow**, and enter the target as `owner/name`. Choose Full inspection for secrets, privacy, metadata, and supported security checks.
-
-Use a fork or an Actions workflow you control if you cannot run the workflow here. The target repository needs no installation or changes. Public run logs and uploaded artifacts may be visible to others; keep sensitive scans local.
-
 ### Use RepoGuard in your own GitHub Action
 
-After checking out your repository on a GitHub-hosted Ubuntu runner with Python 3.12+:
+This works for anyone — no access to this repository needed. After checking out your repository on a GitHub-hosted Ubuntu runner with Python 3.12+:
 
 ```yaml
 - name: RepoGuard
@@ -27,7 +21,7 @@ Gitleaks and ExifTool are enabled by default. For reachable history, use a full 
 
 ### Scan locally
 
-Requires Python 3.12+ and Git. From the RepoGuard checkout:
+Requires Python 3.12+ and Git. Clone this repository, then from the checkout:
 
 ```bash
 python -m repoguard scan ../my-repo
@@ -35,6 +29,18 @@ python -m repoguard scan ../my-repo --history
 ```
 
 For optional checks, install trusted Gitleaks, ExifTool or ScanCode Toolkit separately. [Local command reference](docs/USAGE.md#inspect-local-coverage-and-clean-up-an-email)
+
+### Scan a public GitHub repository (fork or your own workflow)
+
+The [Scan public repository](https://github.com/KRMRGold/RepoGuard/actions/workflows/scan-public-repository.yml) workflow in this repository can only be run by people with write access here. To scan a public target as `owner/name`, fork RepoGuard (or copy the workflow into a repository you control) and run it there. Choose Full inspection for secrets, privacy, metadata, and supported security checks. The target repository needs no installation or changes. Public run logs and uploaded artifacts may be visible to others; keep sensitive scans local.
+
+## What a report tells you
+
+Reports are redacted by default and separate **likely exposures** and **needs-review** findings from recognized examples and informational observations, and they list skipped checks so coverage gaps are visible. Real results from the [verification record](docs/VERIFICATION.md):
+
+- Chess-The-Infinity, scanned with reachable history: needs-review observations went from 11 to 2 after false-positive work, and both remaining items were third-party vendor attribution/path notes; Gitleaks staged and historical surfaces were clean.
+- SoundThing and MetaModules: no review observations.
+- Synthetic checks: a benign repository (placeholders, environment references, `${{ secrets.* }}`, a role address, generic paths) exited 0 with review-count 0; a repository with a literal API key, a private key with body, a personal email, and a personal home path exited 1 with review-count 9, and no synthetic secret values appeared in the logs.
 
 ## What it checks
 
